@@ -193,8 +193,8 @@ function Scatter({ geo, rows, pointed, select, light }: Link & { rows: Cell[] })
     g.scale(dpr, dpr)
     const { left, top, bottom, right, x, y, maxX, maxY, dots } = layout
     g.font = '11px Roboto, sans-serif'
-    g.fillStyle = '#4e6975'
-    g.strokeStyle = '#dfe8ec'
+    g.fillStyle = '#625e6c'
+    g.strokeStyle = '#e6e4ec'
     g.lineWidth = 1
     g.textAlign = 'center'
     const xticks = w >= 350 ? 4 : 3,
@@ -231,16 +231,16 @@ function Scatter({ geo, rows, pointed, select, light }: Link & { rows: Cell[] })
     for (const p of dots) {
       g.beginPath()
       g.arc(p.x, p.y, rows.length < 80 ? 4 : 2.75, 0, Math.PI * 2)
-      g.fillStyle = p.row[2] / p.row[1] >= 420 ? '#de7639b8' : '#00887888'
+      g.fillStyle = p.row[2] / p.row[1] >= 420 ? '#de7639b8' : '#6f3ad78f'
       if (p.row[1] < 10) {
-        g.strokeStyle = '#93a9b580'
+        g.strokeStyle = '#958ba792'
         g.stroke()
       } else g.fill()
     }
     if (chosen) {
       g.beginPath()
       g.arc(chosen.x, chosen.y, 5, 0, Math.PI * 2)
-      g.fillStyle = '#153451'
+      g.fillStyle = '#17121f'
       g.fill()
       g.strokeStyle = 'white'
       g.lineWidth = 1.7

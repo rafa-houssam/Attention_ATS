@@ -217,8 +217,8 @@ function Trend({
         <>
           <defs>
             <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-              <stop stopColor="#16b49c" stopOpacity=".32" />
-              <stop offset="1" stopColor="#16b49c" stopOpacity=".025" />
+              <stop stopColor="var(--series)" stopOpacity=".32" />
+              <stop offset="1" stopColor="var(--series)" stopOpacity=".025" />
             </linearGradient>
           </defs>
           <path d={graph.fill} fill={'url(#' + id + ')'} />
@@ -227,7 +227,7 @@ function Trend({
       <path
         d={graph.line}
         fill="none"
-        stroke={area ? '#007b6d' : '#d87827'}
+        stroke={area ? 'var(--accent)' : '#d87827'}
         strokeLinecap="round"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
@@ -331,7 +331,7 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
           <span className="comparisonLegend">
             {same ? (
               <>
-                <b style={{ color: '#00867c' }}>A</b> vs B · aligned by bucket
+                <b style={{ color: 'var(--accent)' }}>A</b> vs B · aligned by bucket
               </>
             ) : (
               'A only · match period lengths to overlay B'
@@ -592,8 +592,8 @@ export function Heat({ stat }: { stat: Stat }) {
                   }
                   style={{
                     backgroundColor: val
-                      ? 'rgba(0,131,128,' + (0.11 + 0.89 * Math.pow(val / max, 0.68)) + ')'
-                      : '#edf1f5',
+                      ? `color-mix(in srgb, var(--accent) ${12 + 88 * Math.pow(val / max, 0.68)}%, white)`
+                      : 'var(--track)',
                   }}
                 />
               )

@@ -330,8 +330,10 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
       <header>
         <div className="barInner">
           <div className="brand">
-            <img src="/mark.svg" width="35" height="35" />
-            Signal Atlas
+            <img src="/mark.svg" width="35" height="35" alt="" />
+            <span>
+              Signal <b>Atlas</b>
+            </span>
           </div>
           <nav>
             {choices.map(([l, Icon]) => (

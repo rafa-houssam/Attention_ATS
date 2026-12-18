@@ -19,9 +19,9 @@ import {
 export type Slice = { name: string; value: number; color: string; key: string }
 export const pieces = (s: Stat): Slice[] =>
   [
-    { name: 'Moving', value: s.moving, key: 'moving', color: '#008b78' },
-    { name: 'Local', value: s.local, key: 'local', color: '#527eca' },
-    { name: 'Missing endpoint', value: s.unknown, key: 'unknown', color: '#9eacba' },
+    { name: 'Moving', value: s.moving, key: 'moving', color: 'var(--series)' },
+    { name: 'Local', value: s.local, key: 'local', color: 'var(--secondary)' },
+    { name: 'Missing endpoint', value: s.unknown, key: 'unknown', color: '#afa8c2' },
     { name: 'GPS flags', value: s.suspect, key: 'suspect', color: '#d67034' },
   ].filter((x) => x.value > 0)
 const share = (value: number, total: number) => (total ? pct(value / total) : '—')
@@ -40,7 +40,7 @@ export function Ring({
   let offset = 0
   return (
     <svg className="ring" viewBox="0 0 100 100" aria-hidden="true" onMouseLeave={() => hover?.('')}>
-      <circle cx={50} cy={50} r={39} stroke="#e7eeef" strokeWidth={14} fill="none" />
+      <circle cx={50} cy={50} r={39} stroke="var(--track)" strokeWidth={14} fill="none" />
       {sum > 0 &&
         parts.map(({ key, color, value }) => {
           const size = (100 * value) / sum,
@@ -77,7 +77,7 @@ export function Ring({
 
 export function Spark({
   data,
-  colour = '#008b78',
+  colour = 'var(--series)',
   forecast = false,
 }: {
   data: (number | null)[]
@@ -132,8 +132,8 @@ function mapping(s: Stat, byTime = false) {
   const total = byTime ? s.seconds : s.n
   const missing = byTime ? s.unmappedSeconds : s.unmapped
   return [
-    { key: 'located', name: 'Mapped', value: total - missing, color: '#008b78' },
-    { key: 'missing', name: 'Unlocated', value: missing, color: '#e2e9ed' },
+    { key: 'located', name: 'Mapped', value: total - missing, color: 'var(--series)' },
+    { key: 'missing', name: 'Unlocated', value: missing, color: 'var(--track)' },
   ]
 }
 function Mix({ s, filter }: { s: Stat; filter: (k: string) => void }) {
@@ -231,7 +231,7 @@ export function MiniBars({
   rows,
   display,
   choose,
-  colour = '#079681',
+  colour = 'var(--series)',
 }: {
   rows: { name: string; n: number }[]
   display: (n: number) => string
@@ -369,7 +369,7 @@ export default function Summary({
           'Mean absolute error',
           v?.mae.toFixed(2),
           'Starts per zone per week',
-          <Spark data={v?.byWeek.map((r) => r.mae) ?? []} colour="#527eca" forecast />,
+          <Spark data={v?.byWeek.map((r) => r.mae) ?? []} colour="var(--secondary)" forecast />,
         ],
         [
           'Band coverage',
@@ -395,7 +395,7 @@ export default function Summary({
           'Mean duration',
           s?.n ? duration(s.seconds / s.n) : '—',
           'Mean time per ' + bucket + ' · Open the longest averages',
-          <Spark data={reduceSpark(avg)} colour="#527eca" />,
+          <Spark data={reduceSpark(avg)} colour="var(--secondary)" />,
         ],
         [
           'Mapped',
@@ -490,7 +490,7 @@ export default function Summary({
                     n: d / n,
                   }))}
                   display={duration}
-                  colour="#527eca"
+                  colour="var(--secondary)"
                   choose={(i) => {
                     close()
                     const t = peaks[i][0]
@@ -506,8 +506,8 @@ export default function Summary({
 
 function fraction(n = 0) {
   return [
-    { name: 'Share', value: n, color: '#008b78', key: 'filled' },
-    { name: 'Rest', value: 1 - n, color: '#e2e9ed', key: 'rest' },
+    { name: 'Share', value: n, color: 'var(--series)', key: 'filled' },
+    { name: 'Rest', value: 1 - n, color: 'var(--track)', key: 'rest' },
   ]
 }
 // Keep gaps as gaps, even in a thumbnail that only has room for 42 samples.

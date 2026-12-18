@@ -12,11 +12,18 @@
   font-display: swap;
 }
 :root {
-  --ink: #122f37;
-  --muted: #516b74;
-  --stroke: #dce6e5;
-  --teal: #007561;
-  --pale: #e0f5ed;
+  --ink: #141219;
+  --muted: #625e6c;
+  --stroke: #e6e4ec;
+  --accent: #6434cf;
+  --accent-strong: #472392;
+  --series: #784ae0;
+  --secondary: #373240;
+  --pale: #eee8ff;
+  --hover: #f7f4ff;
+  --track: #eeebf5;
+  --surface: #f5f4f7;
+  --focus: #9669f5;
   --gap: 16px;
   --max: 1720px;
   --pad: clamp(18px, 2.4vw, 42px);
@@ -31,7 +38,7 @@
   box-sizing: border-box;
 }
 body {
-  background: #f2f6f5;
+  background: var(--surface);
   min-width: 320px;
 }
 img,
@@ -61,28 +68,28 @@ button {
   gap: 7px;
 }
 button:not(:disabled):hover {
-  color: var(--teal);
+  color: var(--accent);
 }
 button:disabled {
   opacity: 0.34;
   cursor: default;
 }
 :focus-visible {
-  outline: 3px solid #58bfb6;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 select {
   font-size: 13px;
-  color: #486076;
+  color: var(--secondary);
 }
 input[type='checkbox'] {
-  accent-color: var(--teal);
+  accent-color: var(--accent);
 }
 p {
   font-size: 13px;
   line-height: 1.55;
   margin: 10px 0 14px;
-  color: #526a7e;
+  color: #56515f;
 }
 small,
 .hint,
@@ -99,8 +106,8 @@ h2,
 h3,
 .brand {
   font-family: Montserrat, sans-serif;
-  letter-spacing: -0.025em;
-  font-weight: 690;
+  letter-spacing: -0.02em;
+  font-weight: 660;
   margin: 0;
 }
 h2 {
@@ -168,9 +175,13 @@ main {
   position: relative;
 }
 .brand {
-  font-size: 21px;
-  letter-spacing: -0.05em;
-  font-weight: 690;
+  font-size: 22px;
+  font-weight: 685;
+  white-space: nowrap;
+}
+.brand b {
+  font-weight: inherit;
+  color: var(--accent);
 }
 nav {
   height: 100%;
@@ -183,13 +194,13 @@ nav button {
   position: relative;
   height: 100%;
   padding: 0 8px;
-  color: #607388;
+  color: var(--muted);
   font-size: 14px;
   font-weight: 570;
   gap: 8px;
 }
 nav .active {
-  color: var(--teal);
+  color: var(--accent);
 }
 nav .active:after {
   content: '';
@@ -199,17 +210,17 @@ nav .active:after {
   left: 0;
   right: 0;
   position: absolute;
-  background: #05988e;
+  background: var(--accent);
 }
 .headRight {
   gap: 20px;
 }
 .badge {
   font-size: 12px;
-  background: #edf4f7;
+  background: var(--pale);
   border-radius: 6px;
   font-weight: 650;
-  color: #375266;
+  color: var(--secondary);
   padding: 7px 10px;
   gap: 7px;
 }
@@ -222,7 +233,7 @@ nav .active:after {
 .guideBtn,
 .reset {
   font-size: 13px;
-  color: #53697e;
+  color: var(--muted);
 }
 .toolbar {
   min-height: 67px;
@@ -237,21 +248,21 @@ nav .active:after {
   padding: 0 13px;
   background: white;
   height: 36px;
-  border: 1px solid #d7e0e8;
+  border: 1px solid #dcd8e6;
   border-radius: 9px;
-  box-shadow: 0 1px 2px #12334a06;
+  box-shadow: 0 1px 2px #1e172f06;
   gap: 8px;
   font-size: 13.5px;
 }
 .btn:hover,
 .square:hover,
 .close:hover {
-  border-color: #81b6b4;
+  border-color: var(--focus);
 }
 .primary,
 .primary:hover {
   color: white !important;
-  background: var(--teal);
+  background: var(--accent);
   border: 0;
 }
 .square,
@@ -262,7 +273,7 @@ nav .active:after {
 }
 .btn svg,
 .square svg {
-  color: #53697d;
+  color: var(--muted);
 }
 .kind {
   position: relative;
@@ -294,9 +305,7 @@ nav .active:after {
 .stats {
   background: white;
   border-radius: 15px;
-  box-shadow:
-    0 2px 4px #15345104,
-    0 1px 2px #15345105;
+  box-shadow: 0 2px 7px #24183b08;
   border: 1px solid var(--stroke);
 }
 .stats {
@@ -323,7 +332,7 @@ nav .active:after {
   flex: 1;
   min-height: 0;
   color: white;
-  background: #10273f;
+  background: #1d1b26;
   border-radius: 14px 14px 0 0;
   overflow: hidden;
   isolation: isolate;
@@ -364,10 +373,10 @@ nav .active:after {
 .mapTools button,
 .mapTip,
 .mapNotice {
-  background: #0d2239f2;
+  background: #191622f2;
   border: 1px solid #ffffff38;
   border-radius: 9px;
-  box-shadow: 0 3px 10px #081d3120;
+  box-shadow: 0 3px 10px #1c143120;
   color: white;
   backdrop-filter: blur(10px);
 }
@@ -387,14 +396,14 @@ nav .active:after {
   padding: 0;
 }
 .mapsearch input::placeholder {
-  color: #d4dfea;
+  color: #e2dff0;
 }
 .mapsearch:focus-within {
-  outline: 1px solid #50c8c4;
+  outline: 1px solid var(--focus);
 }
 .map button:hover:not(.popup button),
 .map a:hover {
-  color: #61e1cd;
+  color: #d3bfff;
 }
 .popup {
   position: absolute;
@@ -402,7 +411,7 @@ nav .active:after {
   min-width: 215px;
   background: white;
   border-radius: 12px;
-  box-shadow: 0 5px 18px #00152930;
+  box-shadow: 0 5px 18px #23193630;
   padding: 8px;
   display: grid;
   color: var(--ink);
@@ -419,7 +428,7 @@ nav .active:after {
   text-align: left;
 }
 .popup button:hover {
-  background: #f0f5f6;
+  background: var(--hover);
 }
 .cities {
   left: 0;
@@ -464,7 +473,7 @@ nav .active:after {
   font-weight: 650;
 }
 .legendHead button {
-  color: #c2d1df;
+  color: #cdc8dd;
   font-size: 12px;
   font-weight: 600;
 }
@@ -472,7 +481,7 @@ nav .active:after {
   color: #f6faff;
   text-decoration: underline;
   text-underline-offset: 4px;
-  text-decoration-color: #84e0d4;
+  text-decoration-color: #d3bfff;
 }
 .key {
   margin-top: 10px;
@@ -492,7 +501,7 @@ nav .active:after {
   border-radius: 2px;
 }
 .legendFoot {
-  color: #d1dce7;
+  color: #e2dff0;
   margin-top: 5px;
   gap: 6px;
 }
@@ -507,7 +516,7 @@ nav .active:after {
   width: 9px;
   height: 9px;
   border-radius: 3px;
-  border: 1px solid #e3ebf1;
+  border: 1px solid #e2dff0;
 }
 .source {
   bottom: 12px;
@@ -515,11 +524,11 @@ nav .active:after {
   font-size: 9.5px;
   text-align: right;
   text-shadow: 0 1px 3px #000;
-  color: #cfdae6;
+  color: #e2dff0;
 }
 .source div {
   margin: 0 0 6px auto;
-  border-bottom: 2px solid #cbd9df;
+  border-bottom: 2px solid #e2dff0;
   padding: 0 0 3px;
   white-space: nowrap;
   color: white;
@@ -533,11 +542,11 @@ nav .active:after {
   line-height: 1.55;
 }
 .mapTip small {
-  color: #adc4d8;
+  color: #cdc8dd;
   font-size: 11.5px;
 }
 .mapTip p {
-  color: #77eedc;
+  color: #d3bfff;
   margin: 6px 0;
   font-weight: 650;
 }
@@ -554,7 +563,7 @@ button.mapNotice {
 }
 .notice {
   padding: 0 16px;
-  color: #4c6477;
+  color: var(--muted);
   min-height: 40px;
   font-size: 12px;
   justify-content: flex-start;
@@ -563,7 +572,7 @@ button.mapNotice {
 }
 .notice svg,
 .notice span {
-  color: #0d827d;
+  color: var(--accent);
 }
 .notice span {
   white-space: nowrap;
@@ -586,7 +595,7 @@ aside {
   min-height: 125px;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #d7e2e7 transparent;
+  scrollbar-color: #dcd8e6 transparent;
   flex: 1;
 }
 .rank:hover,
@@ -594,10 +603,10 @@ aside {
 .futureList button:hover,
 .segments button:hover,
 .segments .chosen {
-  background: #f0f8f7;
+  background: var(--hover);
 }
 .rank svg {
-  color: #8b9bab;
+  color: #948ba4;
   margin-left: 4px;
 }
 .caption {
@@ -621,7 +630,7 @@ aside {
 .heat span,
 .heat small {
   font-size: 11px;
-  color: #55717c;
+  color: var(--muted);
 }
 .heat button {
   height: clamp(9px, 1.22vh, 14px);
@@ -655,19 +664,19 @@ aside {
   font-size: 13px;
 }
 .hourList button:hover {
-  background: #eff8f7;
+  background: var(--hover);
 }
 .hourList button > span:first-child {
   text-align: left;
 }
 .hourMeter {
-  background: #eff3f6;
+  background: var(--track);
   height: 9px;
   border-radius: 3px;
 }
 .hourMeter i {
   display: block;
-  background: #0a958a;
+  background: var(--series);
   height: 100%;
   border-radius: 3px;
 }
@@ -682,7 +691,7 @@ aside {
   gap: 1px;
 }
 .switch {
-  background: #eef3f6;
+  background: var(--track);
   padding: 3px;
   border-radius: 8px;
 }
@@ -697,18 +706,18 @@ aside {
 }
 .switch button.on {
   background: white;
-  box-shadow: 0 1px 3px #172a421c;
-  color: var(--ink);
+  box-shadow: 0 1px 3px #1f16351c;
+  color: var(--accent);
 }
 .presets button.on,
 .tag {
   background: var(--pale);
-  color: var(--teal);
+  color: var(--accent);
   font-weight: 650;
 }
 .presets button:hover,
 .tag:hover {
-  background: #e9f1f3;
+  background: var(--pale);
 }
 .plotWrap {
   display: flex;
@@ -734,8 +743,8 @@ aside {
   cursor: crosshair;
   touch-action: none;
   user-select: none;
-  border-top: 1px dashed #e1e8ed;
-  border-bottom: 1px solid #dfe7ec;
+  border-top: 1px dashed var(--stroke);
+  border-bottom: 1px solid var(--stroke);
 }
 .plot:after {
   content: '';
@@ -743,7 +752,7 @@ aside {
   left: 0;
   right: 0;
   position: absolute;
-  border-top: 1px dashed #d4dee54d;
+  border-top: 1px dashed #cfcadb73;
   pointer-events: none;
 }
 .slot {
@@ -755,19 +764,19 @@ aside {
 }
 .slot div {
   width: 84%;
-  background: #0c948c;
+  background: var(--series);
   max-width: 52px;
   border-radius: 1px 1px 0 0;
 }
 .slot.hot {
-  background: #d5eee9;
+  background: var(--pale);
 }
 .slot.hot div {
-  background: #0b5c62;
+  background: var(--accent-strong);
 }
 .hatch,
 .absent {
-  background: repeating-linear-gradient(130deg, #edf1f5, #edf1f5 3px, #d6dfe7 3px, #d6dfe7 4px);
+  background: repeating-linear-gradient(130deg, #f2f1f6, #f2f1f6 3px, #cac4d9 3px, #cac4d9 4px);
 }
 .low {
   background: #ffedd2;
@@ -777,7 +786,7 @@ aside {
   bottom: -21px;
   width: 100%;
   font-size: 11px;
-  color: #516b74;
+  color: var(--muted);
   height: 14px;
   white-space: nowrap;
 }
@@ -800,15 +809,15 @@ aside {
   width: 100%;
 }
 .brush {
-  background: #04837e20;
-  border: 1px solid var(--teal);
+  background: #6d42d426;
+  border: 1px solid var(--accent);
 }
 .chartTip {
   position: absolute;
   z-index: 4;
   transform: translateX(-50%);
   bottom: 102%;
-  background: #0e273e;
+  background: #1a1524;
   color: white;
   padding: 10px 13px;
   border-radius: 8px;
@@ -838,7 +847,7 @@ aside {
   justify-content: space-between;
   padding: 14px 2px 20px;
   font-size: 11px;
-  color: #667c90;
+  color: var(--muted);
 }
 .pageFoot span:first-child {
   letter-spacing: 0.09em;
@@ -862,7 +871,7 @@ aside {
 }
 .example svg,
 .back {
-  color: var(--teal);
+  color: var(--accent);
 }
 .example + small,
 .detail > .row + small {
@@ -878,14 +887,14 @@ aside {
   gap: 4px;
   text-align: right;
   padding: 9px 0;
-  border-bottom: 1px solid #e8eef2;
+  border-bottom: 1px solid var(--stroke);
   font-size: clamp(11px, 0.9vw, 13px);
 }
 .diff > div > :first-child {
   text-align: left;
 }
 .diff > div:first-child {
-  color: #546b7e;
+  color: var(--muted);
 }
 .profile,
 .qualityGrid {
@@ -896,7 +905,7 @@ aside {
 }
 .profile > div,
 .qualityGrid > span {
-  background: #f1f5f8;
+  background: var(--surface);
   padding: 10px;
   border-radius: 8px;
 }
@@ -910,7 +919,7 @@ aside {
   gap: 6px 10px;
   flex-wrap: wrap;
   font-size: 11px;
-  color: #536b7d;
+  color: var(--muted);
   margin-bottom: 15px;
 }
 .breakdown i {
@@ -926,7 +935,7 @@ aside {
 .futureList button {
   width: 100%;
   padding: 10px 3px;
-  border-bottom: 1px solid #e6edf0;
+  border-bottom: 1px solid var(--stroke);
   justify-content: flex-start;
   text-align: left;
   font-size: 13px;
@@ -943,7 +952,7 @@ aside {
 }
 .segCard {
   font-size: 13px;
-  background: #eff5f7;
+  background: var(--surface);
   border-radius: 10px;
   padding: 11px;
   margin-top: 10px;
@@ -962,7 +971,7 @@ aside {
   place-items: center;
   width: 20px;
   height: 20px;
-  background: #50d8bf;
+  background: #b294ff;
   border-radius: 50%;
 }
 .endpoint + .endpoint b {
@@ -1000,7 +1009,7 @@ aside {
 .forecastNum small {
   display: inline;
   font: 550 12px 'Roboto';
-  color: var(--teal);
+  color: var(--accent);
 }
 .fchart {
   margin: 15px 0;
@@ -1025,13 +1034,13 @@ aside {
   justify-content: center;
 }
 .bar {
-  background: #a4ccda;
+  background: #ab9acb;
   border-radius: 4px 4px 0 0;
   width: 75%;
   position: relative;
 }
 .bars > div:last-child .bar {
-  background: #109d8b;
+  background: var(--series);
 }
 .bar b,
 .bars small {
@@ -1081,11 +1090,11 @@ aside {
 .modelBars i {
   height: 10px;
   border-radius: 3px;
-  background: #8b9daf;
+  background: #948ba4;
   display: block;
 }
 .modelBars > div:nth-child(2) i {
-  background: #07867c;
+  background: var(--series);
 }
 dialog {
   border: none;
@@ -1094,10 +1103,10 @@ dialog {
   border-radius: 17px;
   max-height: 86dvh;
   width: min(92vw, 575px);
-  box-shadow: 0 20px 80px #0f263122;
+  box-shadow: 0 20px 80px #22193622;
 }
 dialog::backdrop {
-  background: #06203466;
+  background: #17132066;
   backdrop-filter: blur(3px);
 }
 dialog h2 {
@@ -1122,7 +1131,7 @@ dialog h2 {
   font-weight: 600;
 }
 .dates input {
-  border: 1px solid #d1dde7;
+  border: 1px solid #dcd8e6;
   border-radius: 8px;
   display: block;
   padding: 10px;

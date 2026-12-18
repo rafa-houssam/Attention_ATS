@@ -104,7 +104,7 @@ export function Comparison({ a, b, p, pb }: { a: Stat; b: Stat; p?: Profile; pb?
               <span>{label}</span>
               <span>{isFinite(x) ? show(x) : '—'}</span>
               <span>{isFinite(y) ? show(y) : '—'}</span>
-              <b style={{ color: x > y ? '#ad510a' : '#087672' }}>
+              <b style={{ color: x > y ? '#ad510a' : 'var(--accent)' }}>
                 {isFinite(x + y) ? delta(x, y) : '—'}
               </b>
             </div>

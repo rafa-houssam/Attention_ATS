@@ -29,10 +29,8 @@ import {
   useData,
   clamp,
   place,
-  ramp,
   fmt,
   duration,
-  palette,
   delta,
   sparse,
   pct,
@@ -48,9 +46,18 @@ const normalize = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 const border = (g: Cell) => cellToBoundary(g[0])
-const colors = ['#61c6f8', '#9eafbf', '#ff9759', '#ce96f3']
-const diffColor = (a: number, b: number) =>
-  !b ? colors[3] : a < b * 0.9 ? colors[0] : a > b * 1.1 ? colors[2] : colors[1]
+// Keep bucket indices stable when switching basemaps. The legend and cells use
+// the same colours, with higher contrast against each background.
+const mapColours = {
+  light: {
+    duration: ['#3279bc', '#6738c4', '#ce7b08', '#ba3b23'],
+    change: ['#6030bc', '#797485', '#c95809', '#217fab'],
+  },
+  dark: {
+    duration: ['#70cdff', '#b79aff', '#ffd174', '#ff805c'],
+    change: ['#ba9aff', '#aaa5ba', '#ff9b62', '#6ccdf5'],
+  },
+}
 export function viewForSegment(s: Segment): Camera | null {
   const a = s.lon ?? s.elon,
     b = s.lat ?? s.elat
@@ -138,7 +145,7 @@ export default function AtlasMap({
     [w, h] = size
   const [hover, point] = useState<{ x: number; y: number; c: Cell } | null>(null)
   const [magnify, lens] = useState(false),
-    [light, daylight] = useState(false)
+    [light, daylight] = useState(true)
   const [band, selectBand] = useState<number | null>(null)
   const [cursor, track] = useState<{ x: number; y: number } | null>(null)
   const magnifier = useRef<HTMLCanvasElement>(null)
@@ -168,8 +175,7 @@ export default function AtlasMap({
         inv(my - h / s / 2) +
         '&north=' +
         inv(my + h / s / 2)
-  const tones = light ? ['#077561', '#2052ae', '#b56600', '#ae3526'] : palette
-  const differences = light ? ['#275fae', '#788b94', '#bf5008', '#7048ac'] : colors
+  const colours = mapColours[light ? 'light' : 'dark'][proj || compare ? 'change' : 'duration']
   const query = '&res=' + res + bounds
   const [area, lookup] = useState(query)
   useEffect(() => {
@@ -233,17 +239,14 @@ export default function AtlasMap({
   const bucket = (c: Cell) => {
     if (proj || compare) {
       const base = proj ? future.get(c[0])?.last : previous.get(c[0])?.[2]
-      return colors.indexOf(diffColor(c[proj ? 1 : 2], base || 0))
+      const value = c[proj ? 1 : 2]
+      return !base ? 3 : value < base * 0.9 ? 0 : value > base * 1.1 ? 2 : 1
     }
-    return metric === 'Mean'
-      ? palette.indexOf(ramp(c[2] / c[1]))
-      : c[2] < 3600
-        ? 0
-        : c[2] < 86400
-          ? 1
-          : c[2] < 864000
-            ? 2
-            : 3
+    if (metric === 'Mean') {
+      const seconds = c[2] / c[1]
+      return seconds < 120 ? 0 : seconds < 240 ? 1 : seconds < 420 ? 2 : 3
+    }
+    return c[2] < 3600 ? 0 : c[2] < 86400 ? 1 : c[2] < 864000 ? 2 : 3
   }
   const shown = useMemo(
     () =>
@@ -331,7 +334,7 @@ export default function AtlasMap({
     () => Math.max(1, ...records.map((c) => Math.max(c[1], previous.get(c[0])?.[1] ?? 0))),
     [records, previous],
   )
-  const color = (c: Cell) => (proj || compare ? differences : tones)[bucket(c)]
+  const color = (c: Cell) => colours[bucket(c)]
   useEffect(() => {
     if (!w || !h) return
     const el = canvas.current!,
@@ -372,16 +375,16 @@ export default function AtlasMap({
       g.restore()
     }
     const sea = g.createLinearGradient(0, 0, 0, h)
-    sea.addColorStop(0, light ? '#c2dfe9' : '#081c32')
-    sea.addColorStop(1, light ? '#d2eaf3' : '#14344b')
+    sea.addColorStop(0, light ? '#d7dfee' : '#110f20')
+    sea.addColorStop(1, light ? '#e7eaf5' : '#231e39')
     g.fillStyle = sea
     g.fillRect(0, 0, w, h)
-    draw(layers.land, light ? '#abccdb' : '#2a4e65', 5)
-    draw(layers.land, light ? '#86aab5' : '#6e8ca1', 1.12, light ? '#f4f1e9' : '#20394b')
-    draw(layers.region, light ? '#c3c9c5' : '#455e6e', 0.75)
-    if (roads) draw(layers.roads, light ? '#d1b995' : '#86919b8c', view.z > 9 ? 1.6 : 0.65)
+    draw(layers.land, light ? '#c3cadb' : '#433e5b', 5)
+    draw(layers.land, light ? '#9fa8bd' : '#847e9e', 1.12, light ? '#faf9f7' : '#2a273b')
+    draw(layers.region, light ? '#d2d0d9' : '#504b63', 0.75)
+    if (roads) draw(layers.roads, light ? '#d5cbd0' : '#968eaa8c', view.z > 9 ? 1.6 : 0.65)
     g.lineWidth = 0.6
-    g.strokeStyle = light ? '#53798a18' : '#ccedff10'
+    g.strokeStyle = light ? '#58536f18' : '#ccedff10'
     const spacing = 10 ** Math.round(Math.log10(125 / s))
     for (
       let a = Math.ceil((view.lon - w / 2 / s) / spacing) * spacing;
@@ -407,7 +410,7 @@ export default function AtlasMap({
     }
     if (labels && view.z < 8) {
       g.textAlign = 'center'
-      g.fillStyle = light ? '#536774a8' : '#b9cde6a1'
+      g.fillStyle = light ? '#474054b0' : '#b9cde6a1'
       g.font = '600 11px Montserrat, sans-serif'
       for (const [txt, a, b] of [
         ['A L G E R I A', 2.5, 31.87],
@@ -450,7 +453,7 @@ export default function AtlasMap({
       const factor = 0.29 + 0.63 * amount
       const active = selected === c[0]
       polygon(pts, 0.99, x, y)
-      g.strokeStyle = active ? (light ? '#113943' : '#fff') : light ? '#46647826' : '#adcdd729'
+      g.strokeStyle = active ? (light ? '#201a36' : '#fff') : light ? '#4b405f2b' : '#adcdd729'
       g.lineWidth = active ? 1.7 : 0.55
       g.stroke()
       polygon(pts, factor, x, y)
@@ -475,7 +478,7 @@ export default function AtlasMap({
         0,
       )
       g.lineWidth = 1.7
-      g.strokeStyle = light ? '#073e46' : '#fff'
+      g.strokeStyle = light ? '#201a36' : '#fff'
       g.setLineDash([6, 4])
       g.stroke()
       g.setLineDash([])
@@ -510,10 +513,10 @@ export default function AtlasMap({
         if (used.some(([x0, y0, x1]) => x - 8 < x1 && x + length > x0 && Math.abs(ty - y0) < 36))
           continue
         used.push([x - 8, ty, x + length + 10])
-        g.strokeStyle = light ? '#fffefaed' : '#112238dc'
+        g.strokeStyle = light ? '#fffefaed' : '#1d1730dc'
         g.lineWidth = 3
         g.strokeText(name, x + 5, ty)
-        g.fillStyle = light ? '#213c47' : big ? '#f1f7ff' : '#cfdae8'
+        g.fillStyle = light ? '#201d29' : big ? '#f1f7ff' : '#cfdae8'
         g.fillText(name, x + 5, ty)
         g.beginPath()
         g.arc(x, y, 2.2, 0, 2 * Math.PI)
@@ -530,7 +533,7 @@ export default function AtlasMap({
         g.moveTo(a[0], a[1])
         g.lineTo(b[0], b[1])
         g.lineWidth = 5
-        g.strokeStyle = '#0a192d'
+        g.strokeStyle = '#191422'
         g.stroke()
         g.setLineDash([6, 4])
         g.lineWidth = 2.5
@@ -549,10 +552,10 @@ export default function AtlasMap({
         g.fill()
         g.beginPath()
         g.arc(p[0] + dx, p[1] - 13, 10, 0, Math.PI * 2)
-        g.fillStyle = dx > 0 ? '#ffbd68' : '#38d9bb'
+        g.fillStyle = dx > 0 ? '#ffbd68' : '#c3a7ff'
         g.fill()
         g.textAlign = 'center'
-        g.fillStyle = '#092039'
+        g.fillStyle = '#201d29'
         g.font = 'bold 12px sans-serif'
         g.fillText(txt, p[0] + dx, p[1] - 9)
       }
@@ -566,7 +569,7 @@ export default function AtlasMap({
     if (!magnify || !cursor || !glass || !source || !w || !h) return
     const ctx = glass.getContext('2d')!
     const r = glass.width / 2
-    ctx.fillStyle = light ? '#d2eaf3' : '#0d2239'
+    ctx.fillStyle = light ? '#e7eaf5' : '#191422'
     ctx.fillRect(0, 0, glass.width, glass.height)
     const span = glass.clientWidth / 2.5
     const ratio = source.width / w
@@ -584,7 +587,7 @@ export default function AtlasMap({
     ctx.beginPath()
     ctx.arc(r, r, 8, 0, 2 * Math.PI)
     ctx.lineWidth = 4
-    ctx.strokeStyle = '#112636'
+    ctx.strokeStyle = '#201a36'
     ctx.stroke()
     ctx.strokeStyle = 'white'
     ctx.lineWidth = 2
@@ -919,7 +922,7 @@ export default function AtlasMap({
               title={band === i ? 'Clear map colour filter' : 'Isolate this colour on the map'}
               onClick={() => selectBand(band === i ? null : i)}
             >
-              <i style={{ background: (proj || compare ? differences : tones)[i] }} />
+              <i style={{ background: colours[i] }} />
               {k}
             </button>
           ))}

@@ -129,8 +129,6 @@ export const kinds: Record<string, string> = {
   unknown: 'Missing endpoint',
   suspect: 'GPS flags only',
 }
-export const palette = ['#59ddd0', '#5aa9fe', '#ffca62', '#ff8152']
-export const ramp = (s: number) => palette[s < 120 ? 0 : s < 240 ? 1 : s < 420 ? 2 : 3]
 export const sparse = (c: Cell) => c[1] < 10
 export const center = (hex: string): Camera => {
   const [lat, lon] = cellToLatLng(hex)
