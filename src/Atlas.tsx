@@ -138,7 +138,7 @@ export default function AtlasMap({
     [w, h] = size
   const [hover, point] = useState<{ x: number; y: number; c: Cell } | null>(null)
   const [magnify, lens] = useState(false),
-    [light, daylight] = useState(false)
+    [light, daylight] = useState(true)
   const [band, selectBand] = useState<number | null>(null)
   const [cursor, track] = useState<{ x: number; y: number } | null>(null)
   const magnifier = useRef<HTMLCanvasElement>(null)

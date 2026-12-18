@@ -40,7 +40,7 @@ The first visit opens a guided tour. Use **Back** and **Next**, or the left and 
 
 - **Events** opens a ring chart of event types. Pick a slice or its label to filter. **Event hours** breaks down time by weekday. **Mean duration** opens the days or hours with the highest averages. **Mapped** compares how much of the event count and time has a known start.
 - In **Priority zones**, sort the bars or switch to **Scatterplot** to compare event count and mean duration on log scales. Hover to highlight the corresponding cell. You can also use the arrow keys and Enter on the plot.
-- Use **Magnify 2.5×** to inspect a cluster at the current resolution. Select a legend colour to isolate cells on the map and in the Explorer zone panel. **Map filtered** clears the display filter. Select a zone to change the scope of the totals and timeline.
+- The map opens in light mode. Use the moon or sun button to switch backgrounds, and **Magnify 2.5×** to inspect a cluster at the current resolution. Select a legend colour to isolate cells on the map and in the Explorer zone panel. **Map filtered** clears the display filter. Select a zone to change the scope of the totals and timeline.
 - Drag across the timeline to zoom. Click a day, then an hour, or choose a weekly heatmap square to compare matching hours. Choose **Bars** for individual buckets or **Trend line** for a seven-day mean when viewing at least 45 days. Missing source days break the line.
 - **Reset** restores the mode’s defaults. **Field guide** explains gaps, GPS flags and the current selection’s unmapped time.
 
