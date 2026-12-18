@@ -33,14 +33,19 @@ python run.py --input "/path/to/extracted/reports" --rebuild
 | Question | Where to start |
 | --- | --- |
 | Which cells accumulate the most low-signal time? | **Explorer** → Priority zones → choose a row. Compare the median, 90th percentile and longest interval. Hover a map cell for counts and hours. |
-| Can fewer events mean more accumulated hours? | **Compare** → Tamanghasset. Check the change in hours, then look at **Hours excl. top 1**. Select the longest segment. |
+| Can fewer events mean more accumulated hours? | **Compare** → Tamanghasset. Check the change in hours, then select **Hours excl. top 1** to inspect the interval removed from A. B excludes its own largest contribution. |
 | Which places are likely to have the most logged starts next week? | **Forecast** → pick a ranked cell. Check the prediction band, last four weeks and out-of-sample error. The forecast is relative to the historical dataset. |
 
-The first visit opens a guided tour. Use **Back** and **Next**, or the left and right arrows. **Skip tour**, **Finish** and Escape dismiss it on this browser. **Tour** in the header replays the guide for the current view.
+The first visit opens a guided tour. Use **Back** and **Next**, or the left and right arrows. **Skip tour**, **Finish** and Escape dismiss it on this browser. **Tour** in the header replays the guide for the current view. Select **Present** in the header for larger text and higher contrast on a projector. On smaller screens, use the projector icon. Toggle it off to return to the standard view. Your filters and selected zone stay in place.
 
 - **Events** opens a ring chart of event types. Pick a slice or its label to filter. **Event hours** breaks down time by weekday. **Mean duration** opens the days or hours with the highest averages. **Mapped** compares how much of the event count and time has a known start.
+- Selecting a zone replaces **Mapped** with **Cell start days**. Open it to compare dates with a matching start in this cell against all calendar dates in the window. **Fleet start days** includes starts anywhere on those dates before filters. A continuing drop can add time on a day with no new starts.
+- **Next check** stays at the top of the zone details while you scroll. It shows the evidence behind the suggested action. Select the heading to collapse or reopen it.
 - In **Priority zones**, sort the bars or switch to **Scatterplot** to compare event count and mean duration on log scales. Hover to highlight the corresponding cell. You can also use the arrow keys and Enter on the plot.
-- The map opens in light mode. Use the moon or sun button to switch backgrounds, and **Magnify 2.5×** to inspect a cluster at the current resolution. Select a legend colour to isolate cells on the map and in the Explorer zone panel. **Map filtered** clears the display filter. Select a zone to change the scope of the totals and timeline.
+- Use the moon or sun next to **Present** to switch the entire dashboard between light and dark. The browser remembers your choice. The map has its own moon or sun button for changing just its background. Use **Magnify 2.5×** to inspect a cluster at the current resolution. Select a legend colour to isolate cells on the map and in the Explorer zone panel. **Map filtered** clears the display filter. Select a zone to change the scope of the totals and timeline.
+- Dense maps use larger hexagons. Zoom in for finer detail. In **Compare**, both periods share a grid. Size uses the higher count and a hollow outline flags fewer than 10 events in either period. Hover for both counts and event times.
+- In **Compare**, set B from 1 November 2023 until 29 November 2023 to try a missing baseline. The dashboard withholds percentage changes. Partial periods keep their raw totals with a warning.
+- In **Segments**, **Longest in selection** sorts by time inside the selected window. **Longest overall** uses full duration and **Latest** uses start time. Intervals crossing a window boundary show both durations. Zone details suggest what to check next.
 - Drag across the timeline to zoom. Click a day, then an hour, or choose a weekly heatmap square to compare matching hours. Choose **Bars** for individual buckets or **Trend line** for a seven-day mean when viewing at least 45 days. Missing source days break the line.
 - **Reset** restores the mode’s defaults. **Field guide** explains gaps, GPS flags and the current selection’s unmapped time.
 

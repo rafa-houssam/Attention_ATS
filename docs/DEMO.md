@@ -1,6 +1,6 @@
 # Signal Atlas · Five-minute jury demo
 
-Start with `python run.py` or **Start Signal Atlas.cmd**. Maximize the browser. On a first visit, follow the tour during rehearsal and choose **Finish**. Replay it with **Tour** in the header. Choose **Explorer → Reset**. Keep the prepared machine offline if desired. Run `python run.py --check` before rehearsal.
+Start with `python run.py` or **Start Signal Atlas.cmd**. Maximize the browser. Select **Present** in the header for the projector. On a first visit, follow the tour during rehearsal and choose **Finish**. Replay it with **Tour** in the header. Choose **Explorer → Reset**. Keep the prepared machine offline if desired. Run `python run.py --check` before rehearsal.
 
 ## 0:00–0:40 · State the decision
 
@@ -12,7 +12,7 @@ Open **Mapped**. Compare the rings for events and hours. Roughly one in five eve
 
 Point to the legend. Larger cells mean more recorded events on a log scale. The warm colours show longer average episodes. Switch **Mean duration** to **Total time**, then switch back. Use the magnifier over Algiers. In **Priority zones**, switch to **Scatterplot** and hover over a point. Its zone lights up on the map. Switch back to **Ranked bars**.
 
-Choose the first row of **Priority zones** near Birkhadem. Show the finer grid and explain that the dashed outline is the selected cell. Contrast the median and longest event. Choose **Moving > 100 m**, then select a segment. The endpoint line shows the minimum displacement we can establish. We cannot infer the route. Press **Reset**.
+Choose the first row of **Priority zones** near Birkhadem. Show the finer grid and explain that the dashed outline is the selected cell. Open **Cell start days** to distinguish dates with matching starts in the cell from reporting dates across the fleet. Close the summary. Compare the median and longest event. Choose **Moving > 100 m**, then select a segment. The endpoint line shows the minimum displacement we can establish. We cannot infer the route. Press **Reset**.
 
 ## 1:30–2:25 · Expose gaps and recurring hours
 
@@ -26,7 +26,7 @@ Choose **Compare**, then **Tamanghasset** under *Investigate a reversal*. A is 1
 
 > The count fell by 14%, but the hours rose by almost 48%. The median moved by just one second. What happens if we remove each period’s single longest event?
 
-Point out the reversed bar for **Hours excl. top 1**. Choose **Exact values** to inspect both periods. Time now falls 16%. Scroll down the side panel and select the longest segment. Its endpoints are close together. Verify the terminal and its recovery timestamps before deploying a repair crew. If ahead of time, clear the zone and show Chebli as the contrasting example.
+Show **Next check** at the top of the panel. The longest March drop accounts for 43.4% of the cell’s event hours in A. Point out the reversed bar for **Hours excl. top 1**. Choose **Exact values** to inspect both periods. Time now falls 16%. Click **Hours excl. top 1** to jump to the interval removed from A. Its endpoints are close together. Verify the terminal and its recovery timestamps before deploying a repair crew. If ahead of time, clear the zone and show Chebli as the contrasting example.
 
 ## 3:45–4:40 · Test the forecast
 
@@ -43,7 +43,7 @@ Choose **Forecast**. The projection begins immediately after the historical logs
 - **Why no route interpolation?** We only have two endpoint fixes. Interpolation would assign time to unobserved locations.
 - **Why does event time exceed calendar time?** Simultaneous intervals from the fleet each contribute seconds. We measure cumulative event hours.
 - **Why can a high-count cell be healthy for most trips?** We do not know the number of successful trips. The same problem affects the forecast.
-- **What is the difference between a hollow and a blank cell?** A hollow cell has fewer than ten observed events. A blank area has no displayed cell. Neither establishes healthy signal.
+- **What is the difference between a hollow and a blank cell?** A hollow cell has fewer than ten observed events in Explorer or in at least one comparison period. A blank area has no displayed cell. Neither establishes healthy signal.
 - **Why keep long intervals?** They may be real. We show how the conclusion changes when the longest record is removed instead of discarding the whole tail.
 - **Why does the model use weeks?** Weeks preserve weekday composition. Four weeks give nearby history, while rolling validation tests how well it transfers to later reports.
 

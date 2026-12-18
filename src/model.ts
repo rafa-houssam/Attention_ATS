@@ -31,6 +31,7 @@ export type Segment = {
   ts: number
   te: number
   dur: number
+  selectedSeconds: number
   lon: number | null
   lat: number | null
   elon: number | null
@@ -75,7 +76,14 @@ export type Outlook = {
   }
 }
 export type Cell = [string, number, number, number, number]
-export type Grid = { cells: Cell[]; truncated: boolean }
+export type Grid = { cells: Cell[]; baseline?: Cell[]; resolution: number; truncated: boolean }
+export type ComparisonCoverage = {
+  a: number
+  b: number
+  totalA: number
+  totalB: number
+  unequal: boolean
+}
 export type Camera = { lon: number; lat: number; z: number }
 export type Mode = 'Explorer' | 'Compare' | 'Forecast'
 export const initView = { lon: 3.07, lat: 35.03, z: 6.12 }
@@ -111,6 +119,42 @@ export const compact = (n: number) => shortNumber.format(n)
 export const pct = (n: number) => (Number.isFinite(n) ? (n * 100).toFixed(1) + '%' : '—')
 export const delta = (a: number, b: number) =>
   b ? (a >= b ? '+' : '−') + pct(Math.abs(a / b - 1)) : a ? 'New' : '—'
+export function compareDelta(x: number, y: number, coverage: ComparisonCoverage) {
+  if (!coverage.a) return 'No reporting'
+  if (!coverage.b) return 'No baseline'
+  if (!Number.isFinite(x + y)) return '—'
+  if (!y) return x ? 'No B events' : '—'
+  return delta(x, y)
+}
+export function reportingWarning(c: ComparisonCoverage) {
+  if (!c.a && !c.b) return 'No source starts in either period. Changes are unavailable.'
+  if (!c.a) return 'No reporting in A. Only earlier events can carry through.'
+  if (!c.b) return 'No baseline. Period B has no source starts.'
+  if (c.a < c.totalA || c.b < c.totalB) {
+    const counts = 'A ' + c.a + '/' + c.totalA + ' · B ' + c.b + '/' + c.totalB
+    return (
+      'Partial reporting · ' +
+      counts +
+      (c.unequal
+        ? ' source days. Unequal periods, raw totals.'
+        : ' source days. Totals are unadjusted.')
+    )
+  }
+  return c.unequal ? 'Periods differ in length. Total hours are unadjusted.' : ''
+}
+// Retain hours for large fleet totals while keeping short contributions visible.
+export function totalDuration(seconds: number) {
+  const s = Math.round(seconds)
+  if (s < 60) return s + 's'
+  if (s < HOUR) return Math.floor(s / 60) + 'm' + (s % 60 ? ' ' + (s % 60) + 's' : '')
+  if (s < DAY) {
+    const minutes = Math.round(s / 60)
+    return Math.floor(minutes / 60) + 'h' + (minutes % 60 ? ' ' + (minutes % 60) + 'm' : '')
+  }
+  return (
+    (s / HOUR).toLocaleString('en-US', { maximumFractionDigits: s < 1000 * HOUR ? 1 : 0 }) + ' h'
+  )
+}
 export const duration = (s: number) =>
   s >= 86400
     ? (s / DAY).toFixed(1) + 'd'
@@ -129,9 +173,9 @@ export const kinds: Record<string, string> = {
   unknown: 'Missing endpoint',
   suspect: 'GPS flags only',
 }
-export const palette = ['#59ddd0', '#5aa9fe', '#ffca62', '#ff8152']
-export const ramp = (s: number) => palette[s < 120 ? 0 : s < 240 ? 1 : s < 420 ? 2 : 3]
-export const sparse = (c: Cell) => c[1] < 10
+export const durationBin = (s: number) => (s < 120 ? 0 : s < 240 ? 1 : s < 420 ? 2 : 3)
+export const sparse = (c: Cell, baseline?: number) =>
+  c[1] < 10 || (baseline != null && baseline < 10)
 export const center = (hex: string): Camera => {
   const [lat, lon] = cellToLatLng(hex)
   return {

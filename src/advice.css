@@ -1,0 +1,156 @@
+/* Keep the action in view without covering any of the scrolling controls. */
+.pad.detail {
+  --detail-inset: 15px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+}
+.detailHead {
+  flex: none;
+  padding: 12px var(--detail-inset) 8px;
+  border-bottom: 1px solid var(--stroke);
+}
+.detailHead .close {
+  flex-shrink: 0;
+}
+.detailHead small {
+  margin-top: 1px;
+  font-size: 11.5px;
+}
+.detailScroll {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: 6px;
+  padding: 0 var(--detail-inset) 14px;
+}
+.detailScroll > .row + small {
+  margin-top: 5px;
+}
+.nextCheck {
+  color: #065b4e;
+  background: #e9f7f2;
+  border: 1px solid #c4e7db;
+  margin-top: 8px;
+  padding: 0;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.nextCheck.warn {
+  background: #fff5e3;
+  border-color: #f1dab3;
+}
+.nextCheck summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  padding: 7px 10px;
+  cursor: pointer;
+  line-height: 1.3;
+  border-radius: inherit;
+}
+.nextCheck summary::-webkit-details-marker {
+  display: none;
+}
+.nextCheck summary:hover {
+  background: #102d3208;
+}
+.nextCheck summary strong {
+  white-space: nowrap;
+  font-weight: 700;
+}
+.nextCheck summary span {
+  margin-left: auto;
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 610;
+}
+.nextCheck:not([open]) summary svg:last-child {
+  transform: rotate(-90deg);
+}
+.nextCheck p {
+  margin: 0;
+  padding: 0 10px 8px;
+  font-size: inherit;
+  line-height: 1.32;
+  color: #234841;
+}
+.nextCheck.warn p {
+  color: #614217;
+}
+
+/* Both representations keep the outlier check next to the totals. */
+.detailScroll .comparisonControls {
+  margin: 7px 0 3px;
+}
+.detailScroll .changes,
+.detailScroll .diff {
+  margin: 4px 0 6px;
+}
+.detailScroll .changes > div {
+  grid-template-columns: minmax(112px, 1fr) minmax(34px, 1.35fr) 67px;
+  min-height: 28px;
+}
+.detailScroll .diff > div {
+  grid-template-columns: minmax(112px, 1.6fr) 1fr 1fr 0.94fr;
+  padding-block: 5px;
+  min-height: 26px;
+}
+.detailScroll :is(.changes, .diff) > div:has(.inspectTop) {
+  background: #eef8f5;
+  box-shadow: 0 0 0 4px #eef8f5;
+  border-color: transparent;
+  border-radius: 3px;
+  margin: 5px 0 8px;
+}
+.detailScroll .inspectTop {
+  gap: 3px;
+  font-weight: 640;
+}
+.detailScroll .inspectTop:hover {
+  color: #004b41;
+}
+.detailScroll .inspectTop:focus-visible {
+  outline-offset: 1px;
+}
+.detailScroll .profile {
+  margin-top: 10px;
+}
+.presenting .nextCheck {
+  font-size: 14px;
+}
+.presenting .nextCheck summary span {
+  font-size: 13px;
+}
+@media (max-height: 780px) {
+  .detailHead {
+    padding-block: 9px 6px;
+  }
+  .detailScroll .diff > div {
+    min-height: 25px;
+    padding-block: 4px;
+  }
+  .detailScroll .changes > div {
+    min-height: 26px;
+  }
+}
+@media (max-width: 900px) {
+  .pad.detail {
+    height: min(554px, 88dvh);
+    min-height: 330px;
+  }
+}
+@media (max-width: 400px) {
+  .pad.detail {
+    --detail-inset: 10px;
+  }
+  .nextCheck summary svg:first-child {
+    display: none;
+  }
+  .detailScroll .diff > div {
+    grid-template-columns: minmax(92px, 1.4fr) repeat(3, minmax(0, 1fr));
+    overflow-wrap: anywhere;
+  }
+}

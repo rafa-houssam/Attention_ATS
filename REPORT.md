@@ -50,12 +50,16 @@ See the [audit and location thresholds](docs/pipeline.md) and [interval algorith
 | Map inspection | Light and dark backgrounds share the same thresholds. A 2.5× lens enlarges an area without changing the grid resolution or moving nearby cells. Zooming the map changes the resolution at defined scales. |
 | Size and colour | Hexagon radius grows with the log of frequency relative to the largest returned count. Colour encodes mean duration with breaks at 2, 4 and 7 minutes. The alternative total-time view uses 1 hour, 1 day and 10 days. Fixed colour breaks keep time selections comparable. Use hover values for exact comparisons across changing size scales. |
 | Perceptual checks | The map opens in light mode. Teal and blue mark shorter intervals. Amber and burnt orange mark longer intervals. The dark map uses brighter colours for the same thresholds. Numeric tooltips, sortable values, separate series shapes and hollow outlines provide other cues. |
-| Sparse observations | Hollow cells indicate fewer than 10 events. This threshold flags cells for review. It has no statistical significance interpretation. Hover shows the number of dates with starts. The field guide quantifies the time lost to missing positions. |
+| Sparse observations | Hollow cells indicate fewer than 10 events in Explorer or in either comparison period. This threshold flags cells for review. It has no statistical significance interpretation. Hover shows counts and event times for both periods. The field guide quantifies the time lost to missing positions. |
 | Linked historical views | Drag the daily series to select a window. At 14 days or less it becomes hourly. Weekly cells open the matching hours ranked across dates. Hatching marks dates with no source starts, and pale shading marks fewer than 500. Carry-in remains visible. |
 | Temporal comparisons | A and B start with 28 days each, matching weekday composition. A can show bars or a trend. B overlays a line when the bucket sizes and counts match. Diverging bars show the direction and size of each change, with an optional table for the two source values. The map colours total-time decreases and increases beyond ±10% separately. A missing baseline has its own colour. This tolerance is descriptive. |
-| Investigation | A focused cell filters statistics, the map, charts and event list. Compare medians, the longest record and totals after removing one maximum per period. Inspect the longest or most recent 100 intervals with actual endpoints. |
+| Investigation | A focused cell filters statistics, the map, charts and event list. Inspect up to 100 intervals ranked by contribution, full duration or recency. Selecting **Hours excl. top 1** opens A’s largest contribution. Each period removes its own maximum. |
 
 Dates with no starts include October, November and 15 December 2023. Several December dates are unusually sparse. The final partial day contains only carry-in. Daily absence and spatial absence have different meanings, so the application marks them separately. Daily bars use the selected population. For windows of 45 days or more, the line uses a trailing mean of seven consecutive days with source starts. A missing date restarts that calculation, so a reporting gap cannot appear as a fall in recorded activity. The reporting calendar always reflects the source.
+
+In Compare, the size legend uses the higher event count across A and B. A period without any source starts suppresses change estimates. The interface distinguishes a missing source period from a cell with no matching events in B. Partial periods keep their unadjusted totals and display a warning.
+
+The suggested next check uses the selected cell’s existing statistics. Priorities include reporting gaps, sparse samples, a reversal after removing one maximum per period, and a single interval contributing at least a quarter of the time. Movement and GPS prompts use a majority of the selected events. These rules guide field checks and cannot diagnose network faults.
 
 ## 5. Cases for field triage
 
@@ -82,7 +86,7 @@ The model reduced error by **3.54%** across 6,335 cell-weeks. The baseline won o
 
 ## 7. Live operation and verification
 
-DuckDB groups interval boundaries before Python computes hourly totals. This avoids expanding millions of intervals into one row per hour. The read-only server caches repeated selections. The map requests viewport data at finer scales and reports the 5,000-cell display cap. The interface uses local geometry and fonts so a network outage during judging does not interrupt the demo.
+DuckDB groups interval boundaries before Python computes hourly totals. This avoids expanding millions of intervals into one row per hour. The read-only server caches repeated selections. The map requests viewport data at finer scales and switches to a coarser grid if the view exceeds 5,000 distinct cells. Both periods share the same grid so all mapped starts contribute. The interface uses local geometry and fonts so a network outage during judging does not interrupt the demo.
 
 Run `python run.py --check` with the authorized archive prepared. Synthetic tests compare interval logic with direct intersections and test date parsing, H3, concurrency, forecast leakage and uncertainty bands. Run `npm test` to exercise the tour, linked charts, filters, date navigation and forecast details. Full-data checks reconcile map totals plus unmapped contributions with the time series. The [README](README.md) includes dependencies, local startup, public map credits and data handling.
 

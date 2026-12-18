@@ -1,0 +1,287 @@
+.themeBtn {
+  order: 1;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  color: #365762;
+}
+.themeBtn:hover {
+  background: var(--pale);
+}
+@media (min-width: 901px) and (max-width: 1290px) {
+  .headRight {
+    gap: 10px;
+  }
+}
+@media (min-width: 641px) and (max-width: 720px) {
+  .headRight button {
+    width: 32px;
+    padding: 7px;
+  }
+}
+@media (max-width: 640px) {
+  .themeBtn {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 350px) {
+  .headRight button.replay {
+    font-size: 0;
+    gap: 0;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #eaf3fa;
+  --muted: #acc1d0;
+  --stroke: #2b4355;
+  --teal: #63e1c6;
+  --pale: #173f42;
+  --panel: #112333;
+  --raised: #1b3245;
+  --hover: #1a3b46;
+  --chart-teal: #4ddbc0;
+  --chart-blue: #88afff;
+  --chart-orange: #ffad66;
+  --chart-slate: #a4b7c9;
+  --chart-track: #354e63;
+  --chart-heat: 55, 210, 184;
+  --chart-empty: #203548;
+  background: #091522;
+  scrollbar-color: #496578 transparent;
+
+  .presenting {
+    --muted: #cfdfec;
+    --stroke: #425e72;
+    --teal: #82f9de;
+  }
+  body {
+    background: inherit;
+  }
+  header,
+  .panel,
+  .stats,
+  option {
+    background: var(--panel);
+  }
+  .panel,
+  .stats {
+    box-shadow: 0 2px 6px #030a1338;
+  }
+  .brand,
+  .rankings .rank,
+  .zoneFilters select,
+  .themeBtn,
+  .presentBtn,
+  .heat :is(span, small),
+  .rhythm .peak,
+  .popup,
+  .startDays tbody tr:first-child {
+    color: var(--ink);
+  }
+  nav button:not(.active),
+  .guideBtn,
+  .reset,
+  .stat .statText small,
+  select,
+  p:where(:not(.mapTip p)),
+  .notice,
+  .pageFoot,
+  .zoneFilters,
+  .breakdown,
+  .ticks,
+  .diff > div:first-child,
+  .btn svg,
+  .square svg,
+  .rank svg {
+    color: var(--muted);
+  }
+  .stat small svg,
+  .notice svg,
+  .notice span,
+  .badge,
+  .themeBtn:hover,
+  .presentBtn:hover,
+  .rankings .rank:hover,
+  .detailScroll .inspectTop:hover {
+    color: var(--teal);
+  }
+  .badge,
+  .rank.pointed,
+  .rank:focus-visible,
+  .segments .chosen {
+    background: var(--pale);
+  }
+  .badge i,
+  nav .active::after,
+  .tourProgress .reached {
+    background: var(--chart-teal);
+  }
+  .btn,
+  .square,
+  .close,
+  .dates input {
+    background: var(--raised);
+    border-color: var(--stroke);
+  }
+  .btn:hover,
+  .square:hover,
+  .close:hover,
+  .themeBtn:hover,
+  .presentBtn:hover {
+    border-color: #5fa99f;
+  }
+  .primary,
+  .primary:hover,
+  .presentBtn[aria-pressed='true'] {
+    background: var(--teal);
+    color: #062b2a !important;
+    border-color: transparent;
+  }
+  .switch {
+    background: #091927;
+  }
+  .switch button.on {
+    color: var(--ink);
+    background: #29465a;
+  }
+  .btn:hover,
+  .stat:not(:disabled):hover,
+  .stat:focus-visible,
+  .popup button:hover,
+  .rank:hover,
+  .example:hover,
+  .futureList button:hover,
+  .segments button:hover,
+  .hourList button:hover,
+  .mixKeys button:hover,
+  .miniBars button:hover,
+  .presets button:hover,
+  .tag:hover {
+    background: var(--hover);
+  }
+  .zoneFilters,
+  .diff > div,
+  .mixKeys button,
+  .segments button,
+  .futureList button,
+  .plot {
+    border-color: var(--stroke);
+  }
+  .profile > div,
+  .qualityGrid > span,
+  .segCard {
+    background: var(--raised);
+  }
+  .endpoint b {
+    color: #0c2030;
+  }
+  .list {
+    scrollbar-color: inherit;
+  }
+
+  /* Keep the tour's cutout and the map's independent day/night palette intact. */
+  dialog:not(.tour),
+  .tourCard,
+  .popup,
+  .chartTip {
+    background: #14293c;
+    box-shadow:
+      0 0 0 1px #415b70,
+      0 14px 48px #01081188;
+  }
+  dialog:not(.tour)::backdrop {
+    background: #020911aa;
+  }
+  .spotlight {
+    box-shadow:
+      0 0 0 200vmax #000812c9,
+      0 0 18px #86edc42b inset;
+  }
+  .tourProgress i:not(.reached) {
+    background: var(--chart-track);
+  }
+
+  .nextCheck {
+    color: var(--teal);
+    background: #103835;
+    border-color: #296159;
+  }
+  .nextCheck p {
+    color: #c4eee6;
+  }
+  .nextCheck summary:hover {
+    background: #ffffff0a;
+  }
+  .warn,
+  .warning,
+  .nextCheck.warn {
+    background: #3c2c1f;
+    color: #ffc887 !important;
+    border-color: #755233;
+  }
+  .nextCheck.warn p {
+    color: #ffe0bb;
+  }
+  .detailScroll :is(.changes, .diff) > div:has(.inspectTop) {
+    background: var(--pale);
+    box-shadow: 0 0 0 4px var(--pale);
+    border-color: transparent;
+  }
+
+  /* The same encodings are used in the ranking, time plots and detail dialogs. */
+  .hourMeter,
+  .meter,
+  .diverge,
+  .miniBars > * > div {
+    background: #243e50;
+  }
+  .meter i,
+  .hourMeter i,
+  .lineKey::before,
+  .slot div,
+  .crosshair i,
+  .modelBars > div:nth-child(2) i,
+  .bars > div:last-child .bar {
+    background: var(--chart-teal);
+  }
+  .rank:hover .meter i,
+  .rank.pointed .meter i,
+  .slot.hot div {
+    background: #9affef;
+  }
+  .heat button:hover {
+    outline-color: var(--ink);
+  }
+  .diverge i {
+    background: #61bfee;
+  }
+  .diverge i.rise {
+    background: var(--chart-orange);
+  }
+  .comparisonLegend {
+    color: var(--chart-orange);
+  }
+  .hatch,
+  .absent {
+    background: repeating-linear-gradient(130deg, #233849, #233849 3px, #435c70 3px, #435c70 4px);
+  }
+  .low {
+    background: #654626;
+  }
+  .slot.hot {
+    background: var(--pale);
+  }
+  .crosshair {
+    background: #9affef99;
+  }
+  .brush {
+    background: #53e1c73d;
+  }
+  .bar {
+    background: #6491ac;
+  }
+}

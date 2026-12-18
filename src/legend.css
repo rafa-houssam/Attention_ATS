@@ -1,0 +1,363 @@
+.map .legend:has(.sizeLegend) {
+  padding-inline: 10px;
+}
+
+.map .legend:has(.sizeLegend) .key {
+  gap: 3px;
+}
+
+.map .legend:has(.sizeLegend) .legendBin {
+  padding-inline: 1px;
+}
+
+.map.daylight .legend:has(.sizeLegend) .key i {
+  border: 0;
+  box-shadow: 0 0 0 1px #ffffff99;
+}
+
+.legend .sizeLegend {
+  justify-content: space-between;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.sizeLegend .countExample,
+.sizeLegend .sparseKey {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #f3f8fc;
+}
+
+.sizeLegend .sparseKey {
+  padding-left: 5px;
+  border-left: 1px solid #ffffff45;
+}
+
+.legend .gridScale,
+.legend .noComparison {
+  font-size: 11px;
+  line-height: 15px;
+  color: #e0edf7;
+}
+
+.legend .gridScale {
+  margin-top: 3px;
+}
+
+.legend .noComparison {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 212px;
+  text-wrap: balance;
+}
+
+.legend .noComparison i {
+  flex: none;
+}
+
+.map .legend:has(.gridScale) + .glass.mapFilter {
+  --grid-note: 18px;
+}
+
+.map .legend:has(.sizeLegend) + .glass.mapFilter {
+  bottom: calc(127px + var(--grid-note, 0px));
+}
+
+@media (max-width: 700px) {
+  .map .legend:has(.sizeLegend):has(.legendBin) + .glass.mapFilter {
+    bottom: calc(110px + var(--grid-note, 0px));
+  }
+
+  .legend .sizeLegend {
+    font-size: 10px;
+    gap: 3px;
+  }
+
+  .sizeLegend [data-middle='true'] {
+    display: none;
+  }
+}
+
+@media (max-width: 460px) {
+  .map .legend:has(.sizeLegend) {
+    max-width: 196px;
+    padding-inline: 6px;
+  }
+
+  .map .legend:has(.sizeLegend) .key {
+    gap: 1px;
+  }
+
+  .map .legend:has(.sizeLegend) .legendBin {
+    padding-inline: 0;
+  }
+}
+
+/* Keep the filter button directly above the legend as its content changes. */
+.presenting .map {
+  container-type: size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+}
+
+.presenting .map :is(.legend, .mapTip, .mapNotice, .mapsearch, .glass) {
+  background: #091e33;
+  border-color: #90aaba;
+}
+
+.presenting .map .legend,
+.presenting .map .mapFilter {
+  position: static;
+  justify-self: start;
+  margin: 0 0 12px 12px;
+  font-size: clamp(14px, 1.7cqw, 16px);
+}
+
+.presenting .map .mapFilter {
+  grid-row: 2;
+  margin-bottom: 6px;
+}
+
+.presenting .map .legend {
+  grid-row: 3;
+  padding: 11px 13px;
+  max-width: none;
+  font-weight: 550;
+}
+
+.presenting .legend .legendHead,
+.presenting .legend .legendHead button {
+  font-size: 17px;
+  font-weight: 700;
+  gap: 18px;
+}
+
+.presenting .legend .legendHead button.on {
+  color: #87ffdc;
+  text-decoration-thickness: 2px;
+}
+
+.presenting .map .legend .key {
+  gap: 6px;
+  margin-top: 9px;
+  justify-content: space-between;
+}
+
+.presenting .map .legend .key button {
+  font-size: inherit;
+  font-weight: 600;
+  padding: 4px 2px;
+  gap: 5px;
+}
+
+.presenting .map .legend .key i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.presenting .map .legend :is(.legendFoot, .gridScale, .noComparison) {
+  font-size: inherit;
+  line-height: 1.35;
+  color: white;
+}
+
+.presenting .map .legend .noComparison {
+  max-width: 275px;
+}
+
+.presenting .legend .sizeLegend svg {
+  transform: scale(1.17);
+}
+
+.presenting .legend .sizeLegend > span {
+  gap: 5px;
+}
+
+.presenting .map .mapTip {
+  width: min(284px, 100% - 16px);
+  font-size: 16px;
+  line-height: 1.3;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+
+.presenting .mapTip b {
+  font-size: 18px;
+}
+
+.presenting .mapTip p {
+  font-size: inherit;
+  line-height: inherit;
+  color: #87ffdc;
+}
+
+.presenting .mapTip small {
+  font-size: 14px;
+  color: #e5f0fc;
+}
+
+.presenting .map .mapTop {
+  left: 12px;
+  top: 12px;
+}
+
+.presenting .map .mapTop :is(.mapsearch, .glass) {
+  height: 40px;
+  font-size: 16px;
+  font-weight: 550;
+}
+
+.presenting .map .mapsearch input {
+  width: 120px;
+}
+
+.presenting .map .mapsearch input::placeholder {
+  color: #eef5fc;
+}
+
+.presenting .map .mapTop .popup {
+  top: 46px;
+  max-height: calc(100cqh - 70px);
+  overflow: auto;
+  width: min(290px, 100cqw - 80px);
+  font-size: 16px;
+}
+
+.presenting .map .layerMenu small {
+  font-size: 14px;
+}
+
+/* Leave room for attribution below all seven tools on short laptop displays. */
+.presenting .map .mapTools {
+  top: 12px;
+  right: 12px;
+}
+
+.presenting .map .mapTools button {
+  width: 40px;
+  height: clamp(28px, (100cqh - 118px) / 7, 40px);
+}
+
+.presenting .map .mapTools svg {
+  width: 20px;
+  height: 20px;
+}
+
+.presenting .map .source {
+  width: auto;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.presenting .map .mapNotice {
+  position: static;
+  grid-area: 1 / 1;
+  place-self: center;
+  transform: none;
+  margin-top: 56px;
+  font-size: 16px;
+  text-align: center;
+  width: max-content;
+  max-width: calc(100% - 120px);
+}
+
+/* Give a data or retry message priority over the lens hint. */
+.presenting .map .mapNotice:has(~ .mapNotice) {
+  display: none;
+}
+
+@container (max-width: 540px) {
+  .presenting .map .source {
+    position: static;
+    grid-row: 4;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    margin: 0 8px 8px 0;
+  }
+
+  .presenting .map .source div {
+    margin: 0 5px 0 0;
+  }
+
+  .presenting .map .legend,
+  .presenting .map .mapFilter {
+    margin: 0 0 6px 8px;
+    font-size: 13px;
+  }
+
+  .presenting .map .legend {
+    padding: 8px;
+    max-width: calc(100cqw - 70px);
+  }
+
+  .presenting .legend .legendHead,
+  .presenting .legend .legendHead button {
+    font-size: 15px;
+  }
+
+  .presenting .map .legend .key {
+    gap: 3px;
+  }
+
+  .presenting .map .legend .key button {
+    gap: 4px;
+    padding: 2px 1px;
+  }
+
+  .presenting .map .legend .key i {
+    width: 11px;
+    height: 11px;
+  }
+
+  .presenting .map .mapTop {
+    left: 8px;
+    gap: 5px;
+  }
+
+  .presenting .map .mapTop :is(.mapsearch, .glass) {
+    font-size: 14px;
+    padding-inline: 7px;
+    gap: 4px;
+  }
+
+  .presenting .map .mapTop .mapsearch {
+    width: min(160px, 100cqw - 168px);
+  }
+
+  .presenting .map .mapTop .layerMenu {
+    left: 0;
+  }
+
+  .presenting .mapTop .spin {
+    position: absolute;
+    top: 45px;
+  }
+}
+
+@container (max-width: 380px) {
+  .presenting .map .legend .key:not(:has(.noComparison)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .presenting .map .legend .key button {
+    justify-content: start;
+  }
+
+  .presenting .map .legend .legendFoot {
+    font-size: 12px;
+  }
+
+  .presenting .legend .sizeLegend > span {
+    gap: 2px;
+  }
+}

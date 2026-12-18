@@ -31,7 +31,7 @@ export function tourSteps(mode: Mode, detail: boolean) {
     'Read the selection',
     forecast
       ? 'These scores come from four weeks held out for testing. Select a metric to see how the model performed each week.'
-      : 'Select a summary to see event types, weekly patterns or missing GPS positions. Choose a slice of the event ring to filter the dashboard.',
+      : 'Select Events to filter by movement. Mapped shows missing GPS positions. Select a zone and the last card switches to days with starts in that cell.',
   ]
   const map = [
     '.map',
@@ -59,7 +59,7 @@ export function tourSteps(mode: Mode, detail: boolean) {
     forecast
       ? 'Pick a location to compare its last four weeks with a forecast and prediction band.'
       : detail
-        ? 'Choose a segment to see the two recorded endpoints. The line shows displacement. The route is unknown.'
+        ? 'Read Next check for a suggested action. Choose a segment to see its two recorded endpoints. The route between them is unknown.'
         : compare
           ? 'Try a matched four-week example and compare the change before and after removing the longest event.'
           : 'Switch between ranked bars and the scatterplot. Hover to locate a zone, then select it. Pick a heatmap square to compare that hour across dates.',

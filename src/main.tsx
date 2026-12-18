@@ -13,6 +13,9 @@ import {
   LoaderCircle,
   SlidersHorizontal,
   BookOpen,
+  Projector,
+  Moon,
+  Sun,
   ChevronDown,
   ArrowUpRight,
 } from 'lucide-react'
@@ -36,6 +39,7 @@ import {
   fmt,
   observed,
   chartDays,
+  reportingWarning,
   range,
   stamp,
   date,
@@ -85,7 +89,17 @@ function Boot() {
   )
 }
 
-function Guide({ meta, close, stat }: { meta: Meta; close: () => void; stat?: Stat }) {
+function Guide({
+  meta,
+  close,
+  stat,
+  cell,
+}: {
+  meta: Meta
+  close: () => void
+  stat?: Stat
+  cell: boolean
+}) {
   const d = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     d.current?.showModal()
@@ -105,22 +119,34 @@ function Guide({ meta, close, stat }: { meta: Meta; close: () => void; stat?: St
         no vehicle traffic or missing logs. High counts may follow busy routes. The fleet’s total
         traffic is unknown.
       </p>
-      {stat && stat.n > 0 && (
+      {cell ? (
         <>
-          <h3>Current selection · map visibility</h3>
+          <h3>Selected cell · days with starts</h3>
           <p>
-            {fmt(stat.unmapped)} events lack a start position. They contribute{' '}
-            <b>{pct(stat.unmappedSeconds / stat.seconds)}</b> of selected time. A selected H3 cell
-            only contains events with a known start.
+            Cell start days count dates when a matching drop began in this cell during the selected
+            window. Fleet start days count dates with any recorded start anywhere in the fleet,
+            before filters. Clear the zone to check missing GPS positions.
           </p>
         </>
+      ) : (
+        stat &&
+        stat.n > 0 && (
+          <>
+            <h3>Current selection · map visibility</h3>
+            <p>
+              {fmt(stat.unmapped)} events lack a start position. They contribute{' '}
+              <b>{pct(stat.unmappedSeconds / stat.seconds)}</b> of selected time.
+            </p>
+          </>
+        )
       )}
       <h3>How to explore</h3>
       <p>
-        Use Tour for a walkthrough. Select Events to filter by movement, or Mapped to check how much
-        time lacks a start position. In Explorer, hover over a ranked bar or scatterplot point to
-        find it on the map. Both scatterplot axes use log scales. Select a zone to update totals,
-        timeline and segments.
+        Use Present for larger text and stronger contrast. Select Events to filter by movement, or
+        Mapped to check how much time lacks a start position. In Explorer, hover over a ranked bar
+        or scatterplot point to find it on the map. Both scatterplot axes use log scales. Select a
+        zone to update totals, timeline and segments. The Next check panel suggests what to
+        investigate first.
       </p>
       <p>
         Use the magnifier to inspect a dense area. Selecting a legend colour limits the map and
@@ -135,8 +161,9 @@ function Guide({ meta, close, stat }: { meta: Meta; close: () => void; stat?: St
       <p>
         Each interval belongs to the H3 cell of its start. Hexagon size increases with log event
         count relative to the largest returned cell. Colour shows mean duration or total time.
-        Hollow cells have fewer than 10 observations. A label is the nearest named place to a cell
-        centre and may be some distance away.
+        Hollow cells have fewer than 10 observations in Explorer or in either period in Compare.
+        Dense views switch to a coarser grid so every mapped start still contributes. Zoom in for
+        finer detail. Place names identify the nearest label to a cell centre.
       </p>
       <h3>What the logs contain</h3>
       <div className="qualityGrid">
@@ -175,8 +202,11 @@ function Guide({ meta, close, stat }: { meta: Meta; close: () => void; stat?: St
         filter.
       </p>
       <p>
-        Compare uses total time in A against B. Forecast shows expected new starts in the week
-        immediately following the logs and has its own fixed dates. Both rely on fleet activity.
+        Compare uses total time in A against B. Check the number of source days in both periods
+        before interpreting a change. A source day means at least one start anywhere in the fleet.
+        Select Hours excl. top 1 to inspect the largest contribution in A. Each period drops its own
+        largest contribution. Forecast shows expected new starts in the week immediately following
+        the logs and has its own fixed dates. Both rely on fleet activity.
       </p>
       <small>
         Team Attention · HAICK 2026 · Made with Natural Earth and{' '}
@@ -196,6 +226,20 @@ function Guide({ meta, close, stat }: { meta: Meta; close: () => void; stat?: St
 export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
   const full: Span = [meta.start, meta.end]
   const [tour, toggleTour] = useState(firstVisit)
+  const [presenting, setPresenting] = useState(false)
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+  const [lightMap, setLightMap] = useState(!dark)
+  function toggleTheme() {
+    const theme = dark ? 'light' : 'dark'
+    document.documentElement.dataset.theme = theme
+    setDark(theme === 'dark')
+    setLightMap(theme === 'light')
+    try {
+      localStorage.setItem('signal-atlas.theme', theme)
+    } catch {
+      // Storage may be unavailable. The current tab still uses the chosen theme.
+    }
+  }
   const [pointed, pointTo] = useState('')
   const [forecastFilter, filterFuture] = useState('all')
   const [zoneView, setZoneView] = useState<'bars' | 'scatter'>('bars')
@@ -232,10 +276,18 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
     setGrid([])
     light('')
   }, [q, qb, mode])
-  const days = observed(span, meta),
-    total = chartDays(span)
-  const noData = days === 0,
-    unequal = compare && span[1] - span[0] !== second[1] - second[0]
+  const coverage = {
+    a: observed(span, meta),
+    totalA: chartDays(span),
+    b: compare ? observed(second, meta) : 0,
+    totalB: compare ? chartDays(second) : 0,
+    unequal: compare && span[1] - span[0] !== second[1] - second[0],
+  }
+  const warning = compare
+    ? reportingWarning(coverage)
+    : !proj && !coverage.a
+      ? 'No logged starts on these dates. Only earlier events can carry through.'
+      : ''
   function clear() {
     select('')
     segments(false)
@@ -263,6 +315,7 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
   }
   function reset() {
     clear()
+    setLightMap(!dark)
     restartMap((n) => n + 1)
     setZoneView('bars')
     filterFuture('all')
@@ -327,7 +380,7 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
   const error = a.error || b.error || forecast.error
   return (
     <>
-      <header>
+      <header className={presenting ? 'presenting' : undefined}>
         <div className="barInner">
           <div className="brand">
             <img src="/mark.svg" width="35" height="35" />
@@ -342,6 +395,29 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
             ))}
           </nav>
           <div className="headRight">
+            <button
+              className="presentBtn"
+              aria-label="Presentation mode"
+              aria-pressed={presenting}
+              title={
+                presenting
+                  ? 'Exit presentation mode'
+                  : 'Presentation mode · Larger text and stronger contrast'
+              }
+              onClick={() => setPresenting(!presenting)}
+            >
+              <Projector size={17} />
+              <span>Present</span>
+            </button>
+            <button
+              className="themeBtn"
+              aria-label="Dark theme"
+              aria-pressed={dark}
+              title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+              onClick={toggleTheme}
+            >
+              {dark ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
             <button
               className="guideBtn replay"
               aria-label="Start guided tour"
@@ -367,7 +443,7 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
           </div>
         </div>
       </header>
-      <main>
+      <main className={presenting ? 'presenting' : undefined}>
         {!proj ? (
           <div className="row toolbar">
             <Dates span={span} meta={meta} prefix={compare ? 'A' : ''} update={adjust} />
@@ -418,10 +494,13 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
               <RotateCcw size={14} />
               Reset
             </button>
-            <div className="scope">
-              {focus ? 'Selected cell · ' : ''}
-              {days}/{total} source days{' '}
-              {compare && ' · B ' + observed(second, meta) + '/' + chartDays(second)}
+            <div
+              className="scope fleetDays"
+              title="Dates with a start anywhere in the fleet, before filters. Partial dates count as whole days."
+            >
+              Fleet start days · {compare && 'A '}
+              {coverage.a}/{coverage.totalA}
+              {compare && ' · B ' + coverage.b + '/' + coverage.totalB}
             </div>
           </div>
         ) : (
@@ -454,6 +533,7 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
         )}
         <Summary
           stat={stat}
+          cell={focus && !proj ? { coverage, baseline: b.data } : undefined}
           compare={compare}
           forecast={proj}
           model={model}
@@ -466,13 +546,17 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
           <div className="mapWrap panel">
             <AtlasMap
               key={mapVersion}
+              presenting={presenting}
+              light={lightMap}
+              daylight={setLightMap}
               pointTo={pointTo}
               forecastFilter={forecastFilter}
               clearForecast={() => filterFuture('all')}
               geo={geo}
               mode={mode}
               q={q}
-              qb={qb}
+              baseline={compare ? second : undefined}
+              coverage={coverage}
               view={view}
               move={move}
               selected={focus}
@@ -483,20 +567,16 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
               segment={seg}
               reset={clear}
             />
-            <button
-              className={'notice ' + (noData || unequal ? 'warning' : '')}
-              onClick={() => guide(true)}
-            >
+            <button className={'notice ' + (warning ? 'warning' : '')} onClick={() => guide(true)}>
               <Info size={15} />
               {proj
                 ? 'Predictions depend on fleet traffic. Blank areas lack recent evidence.'
-                : unequal
-                  ? 'Periods differ in length. Total hours are unadjusted.'
-                  : noData
-                    ? 'No logged starts on these dates. Only earlier events can carry through.'
-                    : seg
-                      ? 'A → B shows endpoint displacement. The route is unknown.'
-                      : 'Only signal drops are logged. Blank areas may have good signal or no fleet traffic.'}
+                : warning ||
+                  (seg
+                    ? 'A → B shows endpoint displacement. The route is unknown.'
+                    : kind === 'suspect'
+                      ? 'Check positions and implied speeds before using GPS flags for a field visit.'
+                      : 'Only signal drops are logged. Blank areas may have good signal or no fleet traffic.')}
               <span>
                 How to read <ArrowUpRight size={13} />
               </span>
@@ -518,6 +598,7 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
                 )
               ) : details ? (
                 <Detail
+                  coverage={coverage}
                   geo={geo}
                   focus={focus}
                   a={stat}
@@ -529,10 +610,12 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
                   inspect={inspect}
                 />
               ) : compare ? (
-                <CompareSummary a={stat} b={b.data} example={example} />
+                <CompareSummary a={stat} b={b.data} example={example} coverage={coverage} />
               ) : (
                 <Rankings
                   key={mapVersion}
+                  presenting={presenting}
+                  dark={dark}
                   pointed={pointed}
                   view={zoneView}
                   setView={setZoneView}
@@ -606,7 +689,7 @@ export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
       {tour && (proj ? !!model : !!stat) && (
         <Tour mode={mode} detail={!!details} close={() => toggleTour(false)} />
       )}
-      {help && <Guide meta={meta} stat={stat} close={() => guide(false)} />}
+      {help && <Guide meta={meta} stat={stat} cell={!!focus && !proj} close={() => guide(false)} />}
     </>
   )
 }

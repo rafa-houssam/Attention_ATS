@@ -390,6 +390,27 @@ nav .active:after {
   margin-top: 5px;
   font-size: 11px;
 }
+.inspectTop {
+  color: var(--teal);
+  text-align: left;
+  justify-content: flex-start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.changes > div:has(.inspectTop),
+.diff > div:has(.inspectTop) {
+  position: relative;
+}
+.inspectTop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.segCard:focus {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
 .diverge {
   display: block;
   height: 9px;

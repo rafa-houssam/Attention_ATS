@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChartBar, ChartScatter, ChevronRight } from 'lucide-react'
-import { clamp, compact, duration, fmt, place, type Atlas, type Cell } from './model'
+import { clamp, compact, duration, totalDuration, fmt, place, type Atlas, type Cell } from './model'
 import { Heat } from './Charts'
 import type { Stat } from './model'
 
 type Link = {
+  presenting: boolean
+  dark: boolean
   geo: Atlas
   pointed: string
   select: (id: string) => void
@@ -18,10 +20,21 @@ type Props = Link & {
 }
 const score = (c: Cell, order: number) => (order === 1 ? c[1] : order === 2 ? c[2] : c[2] / c[1])
 const describe = (c: Cell) =>
-  fmt(c[1]) + ' events · ' + duration(c[2] / c[1]) + ' mean · ' + compact(c[2] / 3600) + ' h total'
+  fmt(c[1]) + ' events · ' + duration(c[2] / c[1]) + ' mean · ' + totalDuration(c[2]) + ' total'
 const labels = ['', 'Events', 'Total time', 'Mean time']
 
-export function Rankings({ geo, grid, a, pointed, select, light, view, setView }: Props) {
+export function Rankings({
+  geo,
+  grid,
+  a,
+  pointed,
+  select,
+  light,
+  view,
+  setView,
+  presenting,
+  dark,
+}: Props) {
   const [order, set] = useState(2)
   const [min, threshold] = useState(0)
   const rows = useMemo(
@@ -97,7 +110,15 @@ export function Rankings({ geo, grid, a, pointed, select, light, view, setView }
           {min > 0 && <button onClick={() => threshold(0)}>Clear minimum</button>}
         </div>
       ) : scatter ? (
-        <Scatter rows={rows} geo={geo} pointed={pointed} select={select} light={light} />
+        <Scatter
+          rows={rows}
+          geo={geo}
+          pointed={pointed}
+          select={select}
+          light={light}
+          presenting={presenting}
+          dark={dark}
+        />
       ) : (
         <div ref={list} className="list" onMouseLeave={() => light('')}>
           {rows.slice(0, 40).map((c) => {
@@ -150,13 +171,13 @@ export function Rankings({ geo, grid, a, pointed, select, light, view, setView }
 }
 
 const log = (v: number, max: number) => Math.log(Math.max(1, v)) / Math.log(max)
-export function scatterLayout(rows: Cell[], w: number, h: number) {
+export function scatterLayout(rows: Cell[], w: number, h: number, presenting = false) {
   const maxX = Math.max(10, ...rows.map((r) => r[1])),
     maxY = Math.max(60, ...rows.map((r) => r[2] / r[1]))
-  const left = 46,
+  const left = presenting ? 54 : 46,
     top = 12,
     bottom = h - 27,
-    right = w - 24
+    right = w - (presenting ? 31 : 24)
   const x = (n: number) => left + log(n, maxX) * (right - left)
   const y = (n: number) => bottom - log(n, maxY) * (bottom - top)
   return {
@@ -171,7 +192,7 @@ export function scatterLayout(rows: Cell[], w: number, h: number) {
     dots: rows.map((row) => ({ row, x: x(row[1]), y: y(row[2] / row[1]) })),
   }
 }
-function Scatter({ geo, rows, pointed, select, light }: Link & { rows: Cell[] }) {
+function Scatter({ geo, rows, pointed, select, light, presenting, dark }: Link & { rows: Cell[] }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [pos, set] = useState('')
   const [size, resize] = useState([0, 0])
@@ -181,7 +202,7 @@ function Scatter({ geo, rows, pointed, select, light }: Link & { rows: Cell[] })
     obs.observe(ref.current!)
     return () => obs.disconnect()
   }, [])
-  const layout = useMemo(() => scatterLayout(rows, w, h), [rows, w, h])
+  const layout = useMemo(() => scatterLayout(rows, w, h, presenting), [rows, w, h, presenting])
   const chosen = layout.dots.find((d) => d.row[0] === (pos || pointed))
   useEffect(() => {
     if (!w || !h) return
@@ -192,9 +213,9 @@ function Scatter({ geo, rows, pointed, select, light }: Link & { rows: Cell[] })
     el.height = Math.round(h * dpr)
     g.scale(dpr, dpr)
     const { left, top, bottom, right, x, y, maxX, maxY, dots } = layout
-    g.font = '11px Roboto, sans-serif'
-    g.fillStyle = '#4e6975'
-    g.strokeStyle = '#dfe8ec'
+    g.font = presenting ? '600 14px Roboto, sans-serif' : '11px Roboto, sans-serif'
+    g.fillStyle = dark ? (presenting ? '#eaf3fa' : '#acc1d0') : presenting ? '#243f4b' : '#4e6975'
+    g.strokeStyle = dark ? '#354e63' : '#dfe8ec'
     g.lineWidth = 1
     g.textAlign = 'center'
     const xticks = w >= 350 ? 4 : 3,
@@ -228,25 +249,27 @@ function Scatter({ geo, rows, pointed, select, light }: Link & { rows: Cell[] })
         b + 4,
       )
     }
+    const orange = dark ? '#ffad66cc' : '#de7639b8'
+    const teal = dark ? '#4ddbc0a3' : '#00887888'
     for (const p of dots) {
       g.beginPath()
       g.arc(p.x, p.y, rows.length < 80 ? 4 : 2.75, 0, Math.PI * 2)
-      g.fillStyle = p.row[2] / p.row[1] >= 420 ? '#de7639b8' : '#00887888'
+      g.fillStyle = p.row[2] / p.row[1] >= 420 ? orange : teal
       if (p.row[1] < 10) {
-        g.strokeStyle = '#93a9b580'
+        g.strokeStyle = dark ? '#a4b7c9b8' : '#93a9b580'
         g.stroke()
       } else g.fill()
     }
     if (chosen) {
       g.beginPath()
       g.arc(chosen.x, chosen.y, 5, 0, Math.PI * 2)
-      g.fillStyle = '#153451'
+      g.fillStyle = dark ? '#eaf3fa' : '#153451'
       g.fill()
-      g.strokeStyle = 'white'
+      g.strokeStyle = dark ? '#112333' : 'white'
       g.lineWidth = 1.7
       g.stroke()
     }
-  }, [layout, w, h, chosen])
+  }, [layout, w, h, chosen, presenting, dark])
   function inspect(id: string) {
     set(id)
     light(id)

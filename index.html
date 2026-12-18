@@ -5,9 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#092039" />
     <title>Signal Atlas · GSM Explorer</title>
+    <script>
+      // Apply the saved palette before the first paint, including the loading screen.
+      try {
+        if (localStorage.getItem('signal-atlas.theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      } catch {}
+    </script>
     <link rel="icon" href="/mark.svg" />
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/visual.css" />
+    <link rel="stylesheet" href="/src/legend.css" />
+    <link rel="stylesheet" href="/src/advice.css" />
+    <link rel="stylesheet" href="/src/presentation.css" />
+    <link rel="stylesheet" href="/src/theme.css" />
   </head>
   <body style="margin: 0">
     <div id="root"></div>
