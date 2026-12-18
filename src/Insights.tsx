@@ -11,7 +11,6 @@ import {
 import { getResolution } from 'h3-js'
 import {
   type Atlas,
-  type Cell,
   type Stat,
   type Segment,
   type Outlook,
@@ -21,93 +20,14 @@ import {
   date,
   duration,
   clock,
-  ramp,
   pct,
   delta,
   useData,
 } from './model'
 import { Heat, Projection } from './Charts'
 
-type Info = {
-  geo: Atlas
-  grid: Cell[]
-  a?: Stat
-  b?: Stat
-  select: (id: string) => void
-  light: (id: string) => void
-}
-export function Rankings({ geo, grid, a, select, light }: Info) {
-  const [order, set] = useState(2)
-  const score = (c: Cell) => (order === 1 ? c[1] : order === 2 ? c[2] : c[2] / c[1])
-  const top = [...grid]
-    .filter((c) => c[1] > 0)
-    .sort((a, b) => score(b) - score(a))
-    .slice(0, 40)
-  const max = top.length ? score(top[0]) : 0
-  return (
-    <div className="rankings">
-      <div className="row rankHead">
-        <h2>Priority zones</h2>
-        <select aria-label="Rank zones by" value={order} onChange={(e) => set(+e.target.value)}>
-          <option value={2}>Total time</option>
-          <option value={1}>Events</option>
-          <option value={3}>Mean time</option>
-        </select>
-      </div>
-      <div className="row micro">
-        <span>Nearest place</span>
-        <span>Events</span>
-        <span>{order === 3 ? 'Mean' : 'Hours'}</span>
-      </div>
-      <div className="list" onMouseLeave={() => light('')}>
-        {top.map((c, i) => {
-          const here = place(c[0], geo.cities)
-          return (
-            <button
-              className="rank"
-              key={c[0]}
-              title={
-                'H3 ' +
-                c[0] +
-                ' · ' +
-                here.km.toFixed(1) +
-                ' km from nearest place · ' +
-                fmt(c[1]) +
-                ' events'
-              }
-              onMouseEnter={() => light(c[0])}
-              onFocus={() => light(c[0])}
-              onBlur={() => light('')}
-              onClick={() => select(c[0])}
-            >
-              <span className="num">{String(i + 1).padStart(2, '0')}</span>
-              <span className="zone">
-                {here.name}
-                {c[1] < 10 && ' †'}
-                <span className="meter">
-                  <i
-                    style={{
-                      background: ramp(c[2] / c[1]),
-                      width: Math.max(2, (score(c) / max) * 100) + '%',
-                    }}
-                  />
-                </span>
-              </span>
-              <span>{compact(c[1])}</span>
-              <b>{order === 3 ? duration(score(c)) : compact(c[2] / 3600)}</b>
-              <ChevronRight size={14} />
-            </button>
-          )
-        })}
-        {!top.length && <p className="empty">No event starts mapped in this view.</p>}
-      </div>
-      <small className="caption">
-        Top {top.length} of {fmt(grid.length)} cells in view · † sparse
-      </small>
-      {a && <Heat stat={a} />}
-    </div>
-  )
-}
+import { Spark, Ring, pieces } from './Summary'
+export { Rankings } from './Zones'
 
 type Profile = {
   median: number
@@ -117,6 +37,7 @@ type Profile = {
   longSeconds: number
 }
 export function Comparison({ a, b, p, pb }: { a: Stat; b: Stat; p?: Profile; pb?: Profile }) {
+  const [values, showValues] = useState(false)
   const list: [string, number, number, ((n: number) => string)?][] = [
     ['Events', a.n, b.n],
     ['Event hours', a.seconds / 3600, b.seconds / 3600, (n) => (n < 1000 ? n.toFixed(1) : fmt(n))],
@@ -134,25 +55,63 @@ export function Comparison({ a, b, p, pb }: { a: Stat; b: Stat; p?: Profile; pb?
         (n) => n.toFixed(1),
       ],
     )
+  // Same scale across rows. Extreme ratios are capped visually, never numerically.
+  const extent = Math.min(
+    1,
+    Math.max(0.1, ...list.map(([, x, y]) => (y && Number.isFinite(x) ? Math.abs(x / y - 1) : 0))),
+  )
   return (
-    <div className="diff">
-      <div>
-        <b>Measure</b>
-        <b>A</b>
-        <b>B</b>
-        <b>Change</b>
+    <>
+      <div className="row comparisonControls">
+        <small>Change from B to A</small>
+        <button className="right" aria-pressed={values} onClick={() => showValues(!values)}>
+          {values ? 'Show bars' : 'Exact values'}
+        </button>
       </div>
-      {list.map(([label, x, y, show = fmt]) => (
-        <div key={label}>
-          <span>{label}</span>
-          <span>{isFinite(x) ? show(x) : '—'}</span>
-          <span>{isFinite(y) ? show(y) : '—'}</span>
-          <b style={{ color: x > y ? '#ad510a' : '#087672' }}>
-            {isFinite(x + y) ? delta(x, y) : '—'}
-          </b>
+      {!values ? (
+        <div className="changes">
+          {list.map(([label, x, y, show = fmt]) => {
+            const known = Number.isFinite(x + y),
+              v = known && y ? x / y - 1 : 0
+            const note = known
+              ? 'A  ' + show(x) + '  ·  B  ' + show(y)
+              : 'No matching events in one period'
+            return (
+              <div key={label} tabIndex={0} title={note} aria-label={label + ' ' + note}>
+                <span>{label}</span>
+                <span className="diverge">
+                  <i
+                    className={v > 0 ? 'rise' : ''}
+                    style={{ width: Math.min(1, Math.abs(v) / extent) * 50 + '%' }}
+                  />
+                </span>
+                <b>{known ? delta(x, y) : '—'}</b>
+              </div>
+            )
+          })}
+          <small>← Decrease　 |　 Increase →{extent === 1 ? ' · capped at 100%' : ''}</small>
         </div>
-      ))}
-    </div>
+      ) : (
+        <div className="diff">
+          <div>
+            <b>Measure</b>
+            <b>A</b>
+            <b>B</b>
+            <b>Change</b>
+          </div>
+          {list.map(([label, x, y, show = fmt]) => (
+            <div key={label}>
+              <span>{label}</span>
+              <span>{isFinite(x) ? show(x) : '—'}</span>
+              <span>{isFinite(y) ? show(y) : '—'}</span>
+              <b style={{ color: x > y ? '#ad510a' : '#087672' }}>
+                {isFinite(x + y) ? delta(x, y) : '—'}
+              </b>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -210,14 +169,7 @@ export function Detail({ geo, focus, a, b, q, qb, close, segment, inspect }: Det
   const seg = useData<{ rows: Segment[] }>('/api/segments?' + q + '&order=' + order)
   const info = focus ? place(focus, geo.cities) : null
   const p = profile.data
-  const parts = a
-    ? ([
-        ['local', a.local],
-        ['moving', a.moving],
-        ['unknown', a.unknown],
-        ['suspect', a.suspect],
-      ] as const)
-    : []
+  const parts = a ? pieces(a) : []
   return (
     <div className="pad detail">
       <div className="row">
@@ -264,21 +216,19 @@ export function Detail({ geo, focus, a, b, q, qb, close, segment, inspect }: Det
               {b ? 'A’s ' : ''}time. Verify recovery timestamps.
             </p>
           )}
-          <div className="split">
-            {parts.map(([k, n]) => (
-              <span key={k} className={k} style={{ width: pct(n / a.n) }} />
-            ))}
-          </div>
-          <div className="breakdown">
-            {parts
-              .filter(([, n]) => n > 0)
-              .map(([k, n]) => (
-                <span key={k} title={fmt(n) + ' events'}>
-                  <i className={k} />
-                  {k} {pct(n / a.n)}
-                </span>
-              ))}
-          </div>
+          {a.n > 0 && (
+            <div className="breakdown donutDetails">
+              <Ring parts={parts} />
+              <div>
+                {parts.map(({ key, name, value, color }) => (
+                  <span key={key} title={fmt(value) + ' events'}>
+                    <i style={{ background: color }} />
+                    {name} <b>{pct(value / a.n)}</b>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
       <div className="row">
@@ -369,19 +319,22 @@ export function Detail({ geo, focus, a, b, q, qb, close, segment, inspect }: Det
 }
 
 export function FuturePanel({
+  filter,
+  choose,
   data,
   focus,
   geo,
   select,
   light,
 }: {
+  filter: string
+  choose: (v: string) => void
   data: Outlook
   focus: string
   geo: Atlas
   select: (id: string) => void
   light: (id: string) => void
 }) {
-  const [filter, choose] = useState('all')
   const item = data.cells.find((f) => f.cell === focus)
   const list = data.cells.filter((f) => filter === 'all' || f.surprise === filter)
   if (item)
@@ -435,22 +388,25 @@ export function FuturePanel({
         </select>
       </div>
       <p>
-        {fmt(list.length)} zones nationally · filter compares last week’s actual count with its
-        prior 90% band.
+        {fmt(list.length)} zones · Last week against its prior 90% band. Lines show four observed
+        weeks.
       </p>
       <div className="futureList" onMouseLeave={() => light('')}>
         {list.slice(0, 100).map((f) => (
-          <button onClick={() => select(f.cell)} onMouseEnter={() => light(f.cell)} key={f.cell}>
+          <button
+            onClick={() => select(f.cell)}
+            onMouseEnter={() => light(f.cell)}
+            onFocus={() => light(f.cell)}
+            onBlur={() => light('')}
+            key={f.cell}
+            title={'90% range · ' + fmt(f.lo) + ' to ' + fmt(f.hi)}
+          >
             <span>
               <b>{place(f.cell, geo.cities).name}</b>
-              <small>
-                {fmt(f.lo)} – {fmt(f.hi)} · 90%
-              </small>
+              <small>{delta(f.pred, f.last)} expected change</small>
             </span>
-            <span>
-              <b>{fmt(f.pred)}</b>
-              <small>{delta(f.pred, f.last)}</small>
-            </span>
+            <Spark data={f.history} forecast />
+            <b>{compact(f.pred)}</b>
             <ChevronRight size={15} />
           </button>
         ))}

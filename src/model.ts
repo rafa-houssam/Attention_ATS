@@ -57,6 +57,14 @@ export type Outlook = {
   model: string
   cells: Future[]
   validation: {
+    byWeek: {
+      start: string
+      n: number
+      mae: number
+      baselineMae: number
+      top10Recall: number
+      coverage: number
+    }[]
     mae: number
     baselineMae: number
     top10Recall: number
@@ -95,8 +103,11 @@ export const range = ([a, b]: Span) =>
     : (b - a <= DAY ? '' : date(a, dt(a).getUTCFullYear() !== dt(b - 1).getUTCFullYear()) + ' – ') +
       date(b - 1)
 export const fmt = (n: number) => Math.round(n).toLocaleString('en-US')
-export const compact = (n: number) =>
-  new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+const shortNumber = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+export const compact = (n: number) => shortNumber.format(n)
 export const pct = (n: number) => (Number.isFinite(n) ? (n * 100).toFixed(1) + '%' : '—')
 export const delta = (a: number, b: number) =>
   b ? (a >= b ? '+' : '−') + pct(Math.abs(a / b - 1)) : a ? 'New' : '—'
@@ -129,23 +140,36 @@ export const center = (hex: string): Camera => {
     z: ({ 3: 8.35, 5: 11.25, 7: 14, 9: 16 } as Record<number, number>)[getResolution(hex)],
   }
 }
+type Place = { name: string; km: number; lat: number; lon: number }
+const nearby = new WeakMap<City[], Map<string, Place>>()
 export function place(hex: string, cities: City[]) {
+  let cache = nearby.get(cities)
+  if (!cache) {
+    cache = new Map()
+    nearby.set(cities, cache)
+  }
+  const found = cache.get(hex)
+  if (found) return found
   const { lat, lon } = center(hex)
+  const scale = 111 * Math.cos((lat * Math.PI) / 180)
   let best = Infinity,
     name = ''
   for (const [n, x, y] of cities) {
-    const km = Math.hypot((lat - y) * 111, (lon - x) * 111 * Math.cos((lat * Math.PI) / 180))
+    const km = Math.hypot((lat - y) * 111, (lon - x) * scale)
     if (km < best) {
       best = km
       name = n
     }
   }
-  return {
+  const result = {
     name: best < 110 ? name : lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°',
     km: best,
     lat,
     lon,
   }
+  if (cache.size > 8000) cache.clear()
+  cache.set(hex, result)
+  return result
 }
 export function useData<T>(url: string) {
   const [result, set] = useState<{ url: string; data?: T; error?: string }>({ url: '' })

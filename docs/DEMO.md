@@ -1,22 +1,22 @@
 # Signal Atlas · Five-minute jury demo
 
-Start with `python run.py` or **Start Signal Atlas.cmd**. Maximize the browser. Choose **Explorer → Reset**. Keep the prepared machine offline if desired. Run `python run.py --check` before rehearsal.
+Start with `python run.py` or **Start Signal Atlas.cmd**. Maximize the browser. On a first visit, follow the tour during rehearsal and choose **Finish**. Replay it with **Tour** in the header. Choose **Explorer → Reset**. Keep the prepared machine offline if desired. Run `python run.py --check` before rehearsal.
 
 ## 0:00–0:40 · State the decision
 
 > We want to decide where a network engineer should investigate first. The fleet only logs signal drops below 30%. A blank area could be a healthy road or a road no vehicle visited. We keep that uncertainty visible throughout.
 
-Open **Field guide**. Point out the default unmapped share. Roughly one in five events is absent from the map, accounting for three in ten recorded hours. Close the guide.
+Open **Mapped**. Compare the rings for events and hours. Roughly one in five events is absent from the map, accounting for three in ten recorded hours. Close the summary.
 
 ## 0:40–1:30 · Go from a region to a segment
 
-Point to the legend. Larger cells mean more recorded events on a log scale. The warm colours show longer average episodes. Switch **Mean duration** to **Total time**, then switch back.
+Point to the legend. Larger cells mean more recorded events on a log scale. The warm colours show longer average episodes. Switch **Mean duration** to **Total time**, then switch back. Use the magnifier over Algiers. In **Priority zones**, switch to **Scatterplot** and hover over a point. Its zone lights up on the map. Switch back to **Ranked bars**.
 
 Choose the first row of **Priority zones** near Birkhadem. Show the finer grid and explain that the dashed outline is the selected cell. Contrast the median and longest event. Choose **Moving > 100 m**, then select a segment. The endpoint line shows the minimum displacement we can establish. We cannot infer the route. Press **Reset**.
 
 ## 1:30–2:25 · Expose gaps and recurring hours
 
-Point to the hatched October–November gap and the thin December reporting. Click the Tuesday 11:00 square in **Weekly rhythm**, then choose the top reporting date. The time window, map and ranking now cover one hour. Choose **All** to restore the full history. Switch the heatmap from Events to Hours. The peak shifts from Tuesday at 11:00 to 10:00.
+Point to the break in the seven-day trend during the hatched October–November gap. Choose **Bars** to show the thin December reporting. Click the Tuesday 11:00 square in **Weekly rhythm**, then choose the top reporting date. The time window, map and ranking now cover one hour. Choose **All** to restore the full history. Switch the heatmap from Events to Hours. The peak shifts from Tuesday at 11:00 to 10:00.
 
 > Before calling this a network pattern, we would check shift schedules and comparable vehicle exposure.
 
@@ -26,7 +26,7 @@ Choose **Compare**, then **Tamanghasset** under *Investigate a reversal*. A is 1
 
 > The count fell by 14%, but the hours rose by almost 48%. The median moved by just one second. What happens if we remove each period’s single longest event?
 
-Point out **Hours excl. top 1**. Time now falls 16%. Scroll down the side panel and select the longest segment. Its endpoints are close together. Verify the terminal and its recovery timestamps before deploying a repair crew. If ahead of time, clear the zone and show Chebli as the contrasting example.
+Point out the reversed bar for **Hours excl. top 1**. Choose **Exact values** to inspect both periods. Time now falls 16%. Scroll down the side panel and select the longest segment. Its endpoints are close together. Verify the terminal and its recovery timestamps before deploying a repair crew. If ahead of time, clear the zone and show Chebli as the contrasting example.
 
 ## 3:45–4:40 · Test the forecast
 

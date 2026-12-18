@@ -12,6 +12,9 @@ import {
   MapPin,
   Expand,
   LoaderCircle,
+  ZoomIn,
+  Sun,
+  Moon,
   X,
 } from 'lucide-react'
 import {
@@ -64,14 +67,39 @@ export function viewForSegment(s: Segment): Camera | null {
     ),
   }
 }
+// Group nearby features once. At city zoom, only draw batches whose bounds
+// intersect the viewport. Keep whole coast polygons together to preserve fills.
 function paths(lines: number[][][]) {
-  const p = new Path2D()
-  lines.forEach((line) =>
-    line.forEach(([x, y], i) => (i ? p.lineTo(x, -merc(y)) : p.moveTo(x, -merc(y)))),
-  )
-  return p
+  const batches = new Map<
+    string,
+    { path: Path2D; left: number; right: number; top: number; bottom: number }
+  >()
+  for (const line of lines) {
+    if (!line.length) continue
+    const a = line[0]
+    const key = Math.floor(a[0] / 3) + ',' + Math.floor(a[1] / 3)
+    let b = batches.get(key)
+    if (!b) {
+      b = { path: new Path2D(), left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
+      batches.set(key, b)
+    }
+    for (let i = 0; i < line.length; i++) {
+      const x = line[i][0],
+        y = -merc(line[i][1])
+      if (i) b.path.lineTo(x, y)
+      else b.path.moveTo(x, y)
+      b.left = Math.min(b.left, x)
+      b.right = Math.max(b.right, x)
+      b.top = Math.min(b.top, y)
+      b.bottom = Math.max(b.bottom, y)
+    }
+  }
+  return Array.from(batches.values())
 }
 type Props = {
+  pointTo: (cell: string) => void
+  forecastFilter: string
+  clearForecast: () => void
   geo: Atlas
   mode: Mode
   q: string
@@ -87,6 +115,9 @@ type Props = {
   reset: () => void
 }
 export default function AtlasMap({
+  pointTo,
+  forecastFilter,
+  clearForecast,
   geo,
   mode,
   q,
@@ -106,6 +137,11 @@ export default function AtlasMap({
   const [size, resize] = useState([0, 0]),
     [w, h] = size
   const [hover, point] = useState<{ x: number; y: number; c: Cell } | null>(null)
+  const [magnify, lens] = useState(false),
+    [light, daylight] = useState(false)
+  const [band, selectBand] = useState<number | null>(null)
+  const [cursor, track] = useState<{ x: number; y: number } | null>(null)
+  const magnifier = useRef<HTMLCanvasElement>(null)
   const [full, enlarge] = useState(false),
     [text, type] = useState(''),
     [search, open] = useState(false)
@@ -132,26 +168,60 @@ export default function AtlasMap({
         inv(my - h / s / 2) +
         '&north=' +
         inv(my + h / s / 2)
+  const tones = light ? ['#077561', '#2052ae', '#b56600', '#ae3526'] : palette
+  const differences = light ? ['#275fae', '#788b94', '#bf5008', '#7048ac'] : colors
   const query = '&res=' + res + bounds
   const [area, lookup] = useState(query)
-  useEffect(() => point(null), [q, qb, mode, area, view])
+  useEffect(() => {
+    point(null)
+    track(null)
+    pointTo('')
+  }, [q, qb, mode, area, view, pointTo, band, forecastFilter, thin])
+  useEffect(() => {
+    lens(false)
+    toggle(false)
+    open(false)
+  }, [mode])
+  useEffect(() => {
+    selectBand(null)
+    showThin(true)
+  }, [mode, selected])
+  useEffect(() => {
+    pointTo(hover?.c[0] ?? '')
+  }, [hover?.c[0], pointTo])
   useEffect(() => {
     const t = setTimeout(() => lookup(query), 120)
     return () => clearTimeout(t)
   }, [query])
   const map = useData<Grid>(!proj && w && h ? '/api/map?' + q + area : '')
   const old = useData<Grid>(compare && w && h ? '/api/map?' + qb + area : '')
-  const previous = useMemo(() => new Map(old.data?.cells.map((c) => [c[0], c])), [old.data])
+  // When the viewport changes within the same selection, keep the old grid
+  // visible during the fetch. Never reuse cells across time or event filters.
+  const scope = mode + q + qb
+  const lastGrid = useRef<{ scope: string; a?: Grid; b?: Grid }>({ scope: '' })
+  const waiting = map.loading || old.loading
+  // Replace both periods together, even when one request finishes much earlier.
+  const complete = !!map.data && (!compare || !!old.data)
+  const cached = waiting && lastGrid.current.scope === scope ? lastGrid.current : undefined
+  const currentGrid = complete ? map.data : cached?.a
+  const baselineGrid = complete ? old.data : cached?.b
+  useEffect(() => {
+    if (complete) lastGrid.current = { scope, a: map.data, b: old.data }
+  }, [complete, map.data, old.data, scope])
+  const previous = useMemo(() => new Map(baselineGrid?.cells.map((c) => [c[0], c])), [baselineGrid])
   const future = useMemo(() => new Map(forecasts.map((f) => [f.cell, f])), [forecasts])
   const records = useMemo(() => {
-    if (proj) return forecasts.map((f): Cell => [f.cell, f.pred, 0, f.days, 0])
-    const rows = map.data?.cells ?? []
-    if (!compare || !old.data) return rows
+    if (proj)
+      return forecasts
+        .filter((f) => forecastFilter === 'all' || f.surprise === forecastFilter)
+        .map((f): Cell => [f.cell, f.pred, 0, f.days, 0])
+    const rows = currentGrid?.cells ?? []
+    if (!baselineGrid) return rows
     const ids = new Set(rows.map((c) => c[0]))
     return rows.concat(
-      old.data.cells.filter((c) => !ids.has(c[0])).map((c): Cell => [c[0], 0, 0, 0, 0]),
+      baselineGrid.cells.filter((c) => !ids.has(c[0])).map((c): Cell => [c[0], 0, 0, 0, 0]),
     )
-  }, [proj, forecasts, map.data, compare, old.data])
+  }, [proj, forecasts, forecastFilter, currentGrid, baselineGrid])
   const cells = useMemo(
     () =>
       records.map((c) => {
@@ -160,9 +230,29 @@ export default function AtlasMap({
       }),
     [records],
   )
+  const bucket = (c: Cell) => {
+    if (proj || compare) {
+      const base = proj ? future.get(c[0])?.last : previous.get(c[0])?.[2]
+      return colors.indexOf(diffColor(c[proj ? 1 : 2], base || 0))
+    }
+    return metric === 'Mean'
+      ? palette.indexOf(ramp(c[2] / c[1]))
+      : c[2] < 3600
+        ? 0
+        : c[2] < 86400
+          ? 1
+          : c[2] < 864000
+            ? 2
+            : 3
+  }
   const shown = useMemo(
-    () => cells.filter(({ c }) => thin || Math.max(c[1], previous.get(c[0])?.[1] ?? 0) >= 10),
-    [cells, previous, thin],
+    () =>
+      cells.filter(
+        ({ c }) =>
+          (thin || Math.max(c[1], previous.get(c[0])?.[1] ?? 0) >= 10) &&
+          (band === null || bucket(c) === band),
+      ),
+    [cells, previous, thin, metric, band, proj, compare, future],
   )
   const visible = useMemo(
     () =>
@@ -172,8 +262,11 @@ export default function AtlasMap({
     [shown, s, w, h, view, my],
   )
   useEffect(() => {
-    setGrid(visible.map((o) => o.c))
-  }, [visible, setGrid])
+    // Keep linked charts out of the pan loop and coalesce repeated wheel events.
+    if (waiting || (!proj && query !== area)) return
+    const timer = setTimeout(() => setGrid(visible.map((o) => o.c)), 60)
+    return () => clearTimeout(timer)
+  }, [visible, setGrid, waiting, proj, query, area])
   const layers = useMemo(
     () => ({ land: paths(geo.land), roads: paths(geo.roads), region: paths(geo.region) }),
     [geo],
@@ -184,6 +277,7 @@ export default function AtlasMap({
     function esc(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         enlarge(false)
+        lens(false)
         open(false)
         toggle(false)
       }
@@ -194,8 +288,28 @@ export default function AtlasMap({
       window.removeEventListener('keydown', esc)
     }
   }, [])
-  const zoom = (amount: number, x = w / 2, y = h / 2) => {
+  // Animate deliberate button zooms. Wheel and drag gestures follow input directly.
+  const animation = useRef(0)
+  const lastFrame = useRef(view)
+  const stop = () => cancelAnimationFrame(animation.current)
+  useEffect(() => stop, [])
+  useEffect(() => {
+    if (lastFrame.current !== view) stop()
+  }, [view])
+  const zoom = (amount: number, x = w / 2, y = h / 2, ease = false) => {
+    stop()
     const z = clamp(view.z + amount, 3.6, proj ? 10 : 16)
+    if (ease && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const from = performance.now()
+      const step = (now: number) => {
+        const t = clamp((now - from) / 210, 0, 1)
+        lastFrame.current = { ...view, z: view.z + (z - view.z) * (1 - (1 - t) ** 3) }
+        move(lastFrame.current)
+        if (t < 1) animation.current = requestAnimationFrame(step)
+      }
+      animation.current = requestAnimationFrame(step)
+      return
+    }
     move({
       lon: view.lon + (x - w / 2) * (1 / s - 1 / scale(z)),
       lat: inv(my - (y - h / 2) * (1 / s - 1 / scale(z))),
@@ -206,20 +320,18 @@ export default function AtlasMap({
   useEffect(() => {
     const el = canvas.current!
     const wheel = (ev: WheelEvent) => {
+      if (ev.ctrlKey) return
       ev.preventDefault()
       zoom(clamp(-ev.deltaY * 0.004, -1.2, 1.2), ev.offsetX, ev.offsetY)
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
   })
-  const peak = Math.max(1, ...records.map((c) => Math.max(c[1], previous.get(c[0])?.[1] ?? 0)))
-  const color = (c: Cell) => {
-    if (proj) return diffColor(c[1], future.get(c[0])?.last || 0)
-    if (compare) return diffColor(c[2], previous.get(c[0])?.[2] || 0)
-    return metric === 'Mean'
-      ? ramp(c[2] / c[1])
-      : palette[c[2] < 3600 ? 0 : c[2] < 86400 ? 1 : c[2] < 864000 ? 2 : 3]
-  }
+  const peak = useMemo(
+    () => Math.max(1, ...records.map((c) => Math.max(c[1], previous.get(c[0])?.[1] ?? 0))),
+    [records, previous],
+  )
+  const color = (c: Cell) => (proj || compare ? differences : tones)[bucket(c)]
   useEffect(() => {
     if (!w || !h) return
     const el = canvas.current!,
@@ -232,26 +344,44 @@ export default function AtlasMap({
       w / 2 + (lon - view.lon) * s,
       h / 2 + (my - merc(lat)) * s,
     ]
-    const draw = (layer: Path2D, stroke: string, width: number, fill?: string) => {
+    const draw = (
+      layer: ReturnType<typeof paths>,
+      stroke: string,
+      width: number,
+      fill?: string,
+    ) => {
       g.save()
       g.translate(w / 2 - view.lon * s, h / 2 + my * s)
       g.scale(s, s)
-      if (fill) {
-        g.fillStyle = fill
-        g.fill(layer)
-      }
+      if (fill) g.fillStyle = fill
       g.strokeStyle = stroke
       g.lineWidth = width / s
-      g.stroke(layer)
+      const dx = (w / 2 + width) / s,
+        dy = (h / 2 + width) / s
+      for (const b of layer) {
+        if (
+          b.left > view.lon + dx ||
+          b.right < view.lon - dx ||
+          b.top > -my + dy ||
+          b.bottom < -my - dy
+        )
+          continue
+        if (fill) g.fill(b.path)
+        g.stroke(b.path)
+      }
       g.restore()
     }
-    g.fillStyle = '#0a1c32'
+    const sea = g.createLinearGradient(0, 0, 0, h)
+    sea.addColorStop(0, light ? '#c2dfe9' : '#081c32')
+    sea.addColorStop(1, light ? '#d2eaf3' : '#14344b')
+    g.fillStyle = sea
     g.fillRect(0, 0, w, h)
-    draw(layers.land, '#536a80', 1.2, '#20354a')
-    draw(layers.region, '#40546a', 0.7)
-    if (roads) draw(layers.roads, '#60738a99', view.z > 9 ? 1.7 : 0.7)
+    draw(layers.land, light ? '#abccdb' : '#2a4e65', 5)
+    draw(layers.land, light ? '#86aab5' : '#6e8ca1', 1.12, light ? '#f4f1e9' : '#20394b')
+    draw(layers.region, light ? '#c3c9c5' : '#455e6e', 0.75)
+    if (roads) draw(layers.roads, light ? '#d1b995' : '#86919b8c', view.z > 9 ? 1.6 : 0.65)
     g.lineWidth = 0.6
-    g.strokeStyle = '#ccedff10'
+    g.strokeStyle = light ? '#53798a18' : '#ccedff10'
     const spacing = 10 ** Math.round(Math.log10(125 / s))
     for (
       let a = Math.ceil((view.lon - w / 2 / s) / spacing) * spacing;
@@ -277,8 +407,8 @@ export default function AtlasMap({
     }
     if (labels && view.z < 8) {
       g.textAlign = 'center'
-      g.fillStyle = '#98b4cd86'
-      g.font = '600 11px Inter Variable'
+      g.fillStyle = light ? '#536774a8' : '#b9cde6a1'
+      g.font = '600 11px Montserrat, sans-serif'
       for (const [txt, a, b] of [
         ['A L G E R I A', 2.5, 31.87],
         ['T U N I S I A', 9.65, 34.1],
@@ -288,7 +418,17 @@ export default function AtlasMap({
         ['M e d i t e r r a n e a n   S e a', 2.3, 38.2],
       ] as [string, number, number][]) {
         const [x, y] = xy(a, b)
-        g.fillText(txt, x, y)
+        const half = g.measureText(txt).width / 2
+        if (
+          x - half >= 8 &&
+          x + half < w - 8 &&
+          y >= 16 &&
+          y < h - 9 &&
+          !(x - half < 280 && y < 58) &&
+          !(x - half < 250 && y > h - 128) &&
+          !(x + half > w - 60 && y < 286)
+        )
+          g.fillText(txt, x, y)
       }
     }
     hits.current = []
@@ -308,9 +448,9 @@ export default function AtlasMap({
       const n = Math.max(c[1], previous.get(c[0])?.[1] ?? 0),
         amount = Math.log1p(n) / Math.log1p(peak)
       const factor = 0.29 + 0.63 * amount
-      const active = c[0] === highlight || hover?.c[0] === c[0] || selected === c[0]
+      const active = selected === c[0]
       polygon(pts, 0.99, x, y)
-      g.strokeStyle = active ? '#fff' : '#a7c1d22e'
+      g.strokeStyle = active ? (light ? '#113943' : '#fff') : light ? '#46647826' : '#adcdd729'
       g.lineWidth = active ? 1.7 : 0.55
       g.stroke()
       polygon(pts, factor, x, y)
@@ -335,7 +475,7 @@ export default function AtlasMap({
         0,
       )
       g.lineWidth = 1.7
-      g.strokeStyle = '#fff'
+      g.strokeStyle = light ? '#073e46' : '#fff'
       g.setLineDash([6, 4])
       g.stroke()
       g.setLineDash([])
@@ -355,16 +495,25 @@ export default function AtlasMap({
         )
           continue
         const big = pop >= 500000 || view.z > 9
-        g.font = (big ? '650 13px' : '550 11px') + ' "Inter Variable", sans-serif'
+        g.font = (big ? '700 14px' : '580 12px') + ' Roboto, sans-serif'
         const length = g.measureText(name).width + 12,
           ty = y - 10
+        if (
+          x + length > w - 8 ||
+          ty < 15 ||
+          ty > h - 10 ||
+          (ty < 60 && x < 310) ||
+          (x > w - 115 && ty < 290) ||
+          (x < 244 && ty > h - 124)
+        )
+          continue
         if (used.some(([x0, y0, x1]) => x - 8 < x1 && x + length > x0 && Math.abs(ty - y0) < 36))
           continue
         used.push([x - 8, ty, x + length + 10])
-        g.strokeStyle = '#112238cc'
+        g.strokeStyle = light ? '#fffefaed' : '#112238dc'
         g.lineWidth = 3
         g.strokeText(name, x + 5, ty)
-        g.fillStyle = big ? '#f1f7ff' : '#cfdae8'
+        g.fillStyle = light ? '#213c47' : big ? '#f1f7ff' : '#cfdae8'
         g.fillText(name, x + 5, ty)
         g.beginPath()
         g.arc(x, y, 2.2, 0, 2 * Math.PI)
@@ -408,20 +557,39 @@ export default function AtlasMap({
         g.fillText(txt, p[0] + dx, p[1] - 9)
       }
     }
-  }, [
-    size,
-    view,
-    layers,
-    labels,
-    roads,
-    shown,
-    highlight,
-    hover?.c[0],
-    selected,
-    segment,
-    metric,
-    previous,
-  ])
+  }, [size, view, layers, labels, roads, shown, light, peak, selected, segment, metric, previous])
+  // The lens samples the already rendered surface, without reprojecting or
+  // changing the H3 aggregation, the camera, or the map hit coordinates.
+  useEffect(() => {
+    const glass = magnifier.current,
+      source = canvas.current
+    if (!magnify || !cursor || !glass || !source || !w || !h) return
+    const ctx = glass.getContext('2d')!
+    const r = glass.width / 2
+    ctx.fillStyle = light ? '#d2eaf3' : '#0d2239'
+    ctx.fillRect(0, 0, glass.width, glass.height)
+    const span = glass.clientWidth / 2.5
+    const ratio = source.width / w
+    ctx.drawImage(
+      source,
+      (cursor.x - span / 2) * ratio,
+      (cursor.y - span / 2) * ratio,
+      span * ratio,
+      span * ratio,
+      0,
+      0,
+      glass.width,
+      glass.height,
+    )
+    ctx.beginPath()
+    ctx.arc(r, r, 8, 0, 2 * Math.PI)
+    ctx.lineWidth = 4
+    ctx.strokeStyle = '#112636'
+    ctx.stroke()
+    ctx.strokeStyle = 'white'
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }, [cursor, magnify, w, h, shown, light, metric, labels, roads])
   function hit(x: number, y: number) {
     let best = Infinity,
       result
@@ -435,6 +603,12 @@ export default function AtlasMap({
     return result
   }
   const at = hover?.c
+  const highlighted = highlight || at?.[0]
+  const indicator = useMemo(() => {
+    if (!highlighted) return
+    const [lat, lon] = cellToLatLng(highlighted)
+    return { left: w / 2 + (lon - view.lon) * s, top: h / 2 + (my - merc(lat)) * s }
+  }, [highlighted, view, s, my, w, h])
   const tip = at && place(at[0], geo.cities)
   const f = at && future.get(at[0]),
     prior = at && previous.get(at[0])
@@ -450,27 +624,37 @@ export default function AtlasMap({
     isValidCell(id) &&
     [3, 5, 7, 9].includes(getResolution(id)) &&
     (!proj || future.has(id))
-  const searchResults = geo.cities
-    .filter(
-      (c) =>
-        c[4] === 'DZA' &&
-        normalize(c[0]).includes(normalize(text).replace('tamanrasset', 'tamanghasset')),
-    )
-    .slice(0, 6)
+  const searchResults = useMemo(
+    () =>
+      geo.cities
+        .filter(
+          (c) =>
+            c[4] === 'DZA' &&
+            normalize(c[0]).includes(normalize(text).replace('tamanrasset', 'tamanghasset')),
+        )
+        .slice(0, 6),
+    [geo.cities, text],
+  )
   const goToCell = () => {
+    selectBand(null)
+    clearForecast()
     select(id)
     open(false)
     type('')
     enlarge(false)
   }
   const go = (entry: Atlas['cities'][0]) => {
+    if (selected || segment) reset()
+    selectBand(null)
     move({ lon: entry[1], lat: entry[2], z: proj ? 8 : 10.6 })
     open(false)
     type('')
   }
   return (
     <section
-      className={'map' + (full ? ' full' : '')}
+      className={
+        'map' + (full ? ' full' : '') + (light ? ' daylight' : '') + (magnify ? ' magnify' : '')
+      }
       ref={frame}
       aria-label="Interactive low signal map"
     >
@@ -479,6 +663,9 @@ export default function AtlasMap({
         tabIndex={0}
         aria-label="Map. Drag to pan, scroll to zoom or use arrow and plus or minus keys. Select a zone using the ranked list."
         onPointerDown={(e) => {
+          stop()
+          track(null)
+          point(null)
           ref.current = { x: e.clientX, y: e.clientY, v: view, moved: false }
           e.currentTarget.setPointerCapture(e.pointerId)
           toggle(false)
@@ -500,11 +687,15 @@ export default function AtlasMap({
               point(null)
             }
           } else {
+            if (magnify) track({ x, y })
             const c = hit(x, y)
             point(c ? { x, y, c } : null)
           }
         }}
-        onPointerLeave={() => point(null)}
+        onPointerLeave={() => {
+          point(null)
+          track(null)
+        }}
         onPointerCancel={() => (ref.current = null)}
         onPointerUp={(e) => {
           const p = ref.current
@@ -513,6 +704,8 @@ export default function AtlasMap({
           if (p && !p.moved && !loading) {
             const c = hit(offsetX, offsetY)
             if (c) {
+              selectBand(null)
+              track(null)
               select(c[0])
               point(null)
               enlarge(false)
@@ -533,6 +726,19 @@ export default function AtlasMap({
         }}
         style={{ cursor: hover ? 'pointer' : 'grab' }}
       />
+      {indicator && (!cursor || !magnify) && !loading && (
+        <span className="locationHalo" style={indicator} />
+      )}
+      {magnify && cursor && (
+        <canvas
+          className="loupe"
+          aria-hidden="true"
+          width={320}
+          height={320}
+          ref={magnifier}
+          style={{ left: cursor.x, top: cursor.y }}
+        />
+      )}
       <div className="mapTop">
         <div className="mapsearch">
           <Search size={15} />
@@ -591,12 +797,12 @@ export default function AtlasMap({
           }}
         >
           <Layers size={15} />
-          H3 · {res}
+          Layers
           <ChevronDown size={13} />
         </button>
         {menu && (
           <div className="popup layerMenu">
-            <b>Map layers</b>
+            <b>Map layers · H3 resolution {res}</b>
             {(
               [
                 [labels, names, 'Place labels'],
@@ -621,10 +827,28 @@ export default function AtlasMap({
         <button title={full ? 'Exit full screen' : 'Full screen'} onClick={() => enlarge(!full)}>
           {full ? <Minimize2 /> : <Maximize2 />}
         </button>
-        <button title="Zoom in" onClick={() => zoom(1)}>
+        <button
+          title="Magnify 2.5×"
+          aria-label="Magnify 2.5×"
+          aria-pressed={magnify}
+          onClick={() => {
+            lens(!magnify)
+            track(null)
+          }}
+        >
+          <ZoomIn />
+        </button>
+        <button
+          title={light ? 'Dark map' : 'Light map'}
+          aria-label={light ? 'Dark map' : 'Light map'}
+          onClick={() => daylight(!light)}
+        >
+          {light ? <Moon /> : <Sun />}
+        </button>
+        <button title="Zoom in" onClick={() => zoom(1, w / 2, h / 2, true)}>
           <Plus />
         </button>
-        <button title="Zoom out" onClick={() => zoom(-1)}>
+        <button title="Zoom out" onClick={() => zoom(-1, w / 2, h / 2, true)}>
           <Minus />
         </button>
         <button
@@ -643,6 +867,9 @@ export default function AtlasMap({
           title="Reset map and zone"
           onClick={() => {
             reset()
+            clearForecast()
+            selectBand(null)
+            showThin(true)
             move(initView)
           }}
         >
@@ -657,10 +884,22 @@ export default function AtlasMap({
             'Total time · A vs B'
           ) : (
             <>
-              <button className={metric === 'Mean' ? 'on' : ''} onClick={() => measure('Mean')}>
+              <button
+                className={metric === 'Mean' ? 'on' : ''}
+                onClick={() => {
+                  selectBand(null)
+                  measure('Mean')
+                }}
+              >
                 Mean duration
               </button>
-              <button className={metric === 'Total' ? 'on' : ''} onClick={() => measure('Total')}>
+              <button
+                className={metric === 'Total' ? 'on' : ''}
+                onClick={() => {
+                  selectBand(null)
+                  measure('Total')
+                }}
+              >
                 Total time
               </button>
             </>
@@ -673,10 +912,16 @@ export default function AtlasMap({
               ? ['<2m', '2–4m', '4–7m', '7m+']
               : ['<1h', '1–24h', '1–10d', '10d+']
           ).map((k, i) => (
-            <span key={k}>
-              <i style={{ background: (proj || compare ? colors : palette)[i] }} />
+            <button
+              key={k}
+              className="legendBin"
+              aria-pressed={band === i}
+              title={band === i ? 'Clear map colour filter' : 'Isolate this colour on the map'}
+              onClick={() => selectBand(band === i ? null : i)}
+            >
+              <i style={{ background: (proj || compare ? differences : tones)[i] }} />
               {k}
-            </span>
+            </button>
           ))}
         </div>
         <div className="legendFoot">
@@ -686,6 +931,19 @@ export default function AtlasMap({
           {proj ? 'Starts' : compare ? 'Max events' : 'Events'} · log size <i /> &lt;10
         </div>
       </div>
+      {(band != null || !thin) && (
+        <button
+          className="mapFilter glass"
+          title="Show all map values"
+          onClick={() => {
+            selectBand(null)
+            showThin(true)
+          }}
+        >
+          Map filtered <X size={12} />
+        </button>
+      )}
+      {magnify && !cursor && <div className="mapNotice">Move over the map · 2.5× lens</div>}
       <div className="source">
         <div style={{ width: bar / km }}>{bar < 1 ? fmt(bar * 1000) + ' m' : bar + ' km'}</div>
         Natural Earth ·{' '}
@@ -713,7 +971,18 @@ export default function AtlasMap({
       {hover && at && tip && !loading && (
         <div
           className="mapTip"
-          style={{ left: clamp(hover.x + 14, 8, w - 238), top: clamp(hover.y + 16, 8, h - 170) }}
+          style={{
+            left: clamp(
+              hover.x > w / 2 ? hover.x - (magnify ? 319 : 239) : hover.x + (magnify ? 92 : 16),
+              8,
+              w - 236,
+            ),
+            top: clamp(
+              hover.y + (magnify && w < 660 ? (hover.y > h / 2 ? -245 : 90) : 12),
+              8,
+              h - 170,
+            ),
+          }}
         >
           <b>Near {tip.name}</b>
           <small>{at[0]}</small>

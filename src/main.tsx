@@ -2,22 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ChartNoAxesCombined,
-  RadioTower,
+  Compass,
   Map as MapIcon,
   Route,
-  ShieldCheck,
   ArrowLeftRight,
-  Clock3,
   X,
   RotateCcw,
   Info,
-  MapPin,
   CalendarDays,
   LoaderCircle,
   SlidersHorizontal,
   BookOpen,
   ChevronDown,
-  Activity,
   ArrowUpRight,
 } from 'lucide-react'
 import {
@@ -38,7 +34,6 @@ import {
   DAY,
   pct,
   fmt,
-  duration,
   observed,
   chartDays,
   range,
@@ -48,7 +43,8 @@ import {
 import { Dates, Timeline, HourContext } from './Charts'
 import { CompareSummary, Detail, FuturePanel, Rankings } from './Insights'
 import AtlasMap, { viewForSegment } from './Atlas'
-import './style.css'
+import Tour, { firstVisit } from './Tour'
+import Summary from './Summary'
 
 const choices = [
   ['Explorer', MapIcon],
@@ -121,10 +117,20 @@ function Guide({ meta, close, stat }: { meta: Meta; close: () => void; stat?: St
       )}
       <h3>How to explore</h3>
       <p>
-        Choose a ranked location or click a hexagon. The map zooms in and all totals, the timeline
-        and segment list follow the selected zone. Clear the selection to return. Drag across the
-        timeline to narrow the window. Click a day, then an hour. Select a square in Weekly rhythm
-        to compare the same hour across dates.
+        Use Tour for a walkthrough. Select Events to filter by movement, or Mapped to check how much
+        time lacks a start position. In Explorer, hover over a ranked bar or scatterplot point to
+        find it on the map. Both scatterplot axes use log scales. Select a zone to update totals,
+        timeline and segments.
+      </p>
+      <p>
+        Use the magnifier to inspect a dense area. Selecting a legend colour limits the map and
+        Explorer zone list. The summary and timeline keep their full selection. Choose the colour
+        again to clear it.
+      </p>
+      <p>
+        Drag across the timeline to narrow the window. Choose a day, then an hour. At 45 days or
+        more, the trend needs seven consecutive days with recorded starts. Switch to bars for
+        individual values. Weekly rhythm compares the same hour across dates.
       </p>
       <p>
         Each interval belongs to the H3 cell of its start. Hexagon size increases with log event
@@ -187,8 +193,17 @@ function Guide({ meta, close, stat }: { meta: Meta; close: () => void; stat?: St
   )
 }
 
-function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
+export function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
   const full: Span = [meta.start, meta.end]
+  const [tour, toggleTour] = useState(firstVisit)
+  const [pointed, pointTo] = useState('')
+  const [forecastFilter, filterFuture] = useState('all')
+  const [zoneView, setZoneView] = useState<'bars' | 'scatter'>('bars')
+  const [mapVersion, restartMap] = useState(0)
+  function updateKind(k: string) {
+    filter(k)
+    if (seg) inspect()
+  }
   const [mode, changeMode] = useState<Mode>('Explorer'),
     [kind, filter] = useState('clean')
   const [span, windowA] = useState<Span>(full),
@@ -213,6 +228,10 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
     v = model?.validation
   const [lastExplorer, save] = useState({ span, kind })
   const [returnTo, back] = useState<Camera>(initView)
+  useEffect(() => {
+    setGrid([])
+    light('')
+  }, [q, qb, mode])
   const days = observed(span, meta),
     total = chartDays(span)
   const noData = days === 0,
@@ -222,6 +241,7 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
     segments(false)
     setSeg(undefined)
     light('')
+    pointTo('')
   }
   function switchTo(next: Mode) {
     if (next === mode) return
@@ -236,12 +256,16 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
       filter(lastExplorer.kind)
     }
     changeMode(next)
+    filterFuture('all')
     clear()
     remember([])
     move(initView)
   }
   function reset() {
     clear()
+    restartMap((n) => n + 1)
+    setZoneView('bars')
+    filterFuture('all')
     move(initView)
     filter('clean')
     remember([])
@@ -283,6 +307,7 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
       if (
         e.key === 'Escape' &&
         !help &&
+        !tour &&
         !document.querySelector('dialog[open]') &&
         !document.querySelector('.map.full')
       ) {
@@ -293,7 +318,6 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   })
-  const strength = stat?.n ? pct((stat.n - stat.unmapped) / stat.n) : '—'
   const details = focus || showSegments
   useEffect(() => {
     if (details && window.matchMedia('(max-width: 900px)').matches) {
@@ -318,11 +342,25 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
             ))}
           </nav>
           <div className="headRight">
+            <button
+              className="guideBtn replay"
+              aria-label="Start guided tour"
+              title="Start guided tour"
+              onClick={() => toggleTour(true)}
+            >
+              <Compass size={16} />
+              Tour
+            </button>
             <span className="badge">
               <i />
               GSM &lt; 30%
             </span>
-            <button onClick={() => guide(true)} className="guideBtn">
+            <button
+              onClick={() => guide(true)}
+              className="guideBtn"
+              aria-label="Field guide"
+              title="Field guide"
+            >
               <BookOpen size={16} />
               Field guide
             </button>
@@ -353,10 +391,7 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
               <select
                 aria-label="Event filter"
                 value={kind}
-                onChange={(e) => {
-                  filter(e.target.value)
-                  if (seg) inspect()
-                }}
+                onChange={(e) => updateKind(e.target.value)}
               >
                 {Object.entries(kinds).map(([k, t]) => (
                   <option key={k} value={k}>
@@ -417,52 +452,23 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
             {error} · Retry
           </button>
         )}
-        <div className="stats">
-          {(proj
-            ? [
-                [MapPin, 'Forecast zones', model && fmt(model.cells.length), 'H3 resolution 5'],
-                [
-                  ChartNoAxesCombined,
-                  'Top 10 recall',
-                  v && pct(v.top10Recall),
-                  'Across four held-out weeks',
-                ],
-                [Activity, 'Mean absolute error', v && v.mae.toFixed(2), 'Starts per cell-week'],
-                [ShieldCheck, 'Band coverage', v && pct(v.coverage), '90% prediction interval'],
-              ]
-            : ([
-                [RadioTower, 'Events', stat && fmt(stat.n), 'Overlapping intervals'],
-                [Clock3, 'Event hours', stat && fmt(stat.seconds / 3600), 'Summed low-signal time'],
-                [
-                  Activity,
-                  'Mean duration',
-                  stat && (stat.n ? duration(stat.seconds / stat.n) : '—'),
-                  'Clipped to window',
-                ],
-                [MapPin, 'Mapped', stat && strength, stat && fmt(stat.unmapped) + ' unlocated'],
-              ] as const)
-          ).map((item, i) => {
-            const Icon = item[0] as typeof MapIcon
-            return (
-              <div className="stat" key={i}>
-                <span className={'icon i' + i}>
-                  <Icon size={18} />
-                </span>
-                <div>
-                  <small>
-                    {compare ? 'A · ' : ''}
-                    {String(item[1])}
-                  </small>
-                  <strong>{(item[2] as string) || '—'}</strong>
-                </div>
-                <span className="metricHelp">{item[3] as string}</span>
-              </div>
-            )
-          })}
-        </div>
+        <Summary
+          stat={stat}
+          compare={compare}
+          forecast={proj}
+          model={model}
+          change={adjust}
+          filter={updateKind}
+          span={span}
+          meta={meta}
+        />
         <div className="workspace">
           <div className="mapWrap panel">
             <AtlasMap
+              key={mapVersion}
+              pointTo={pointTo}
+              forecastFilter={forecastFilter}
+              clearForecast={() => filterFuture('all')}
               geo={geo}
               mode={mode}
               q={q}
@@ -500,7 +506,15 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
             <aside className="panel" key={mode + focus + showSegments}>
               {proj ? (
                 model && (
-                  <FuturePanel data={model} focus={focus} geo={geo} select={drill} light={light} />
+                  <FuturePanel
+                    filter={forecastFilter}
+                    choose={filterFuture}
+                    data={model}
+                    focus={focus}
+                    geo={geo}
+                    select={drill}
+                    light={light}
+                  />
                 )
               ) : details ? (
                 <Detail
@@ -517,7 +531,17 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
               ) : compare ? (
                 <CompareSummary a={stat} b={b.data} example={example} />
               ) : (
-                <Rankings geo={geo} a={stat} grid={grid} select={drill} light={light} />
+                <Rankings
+                  key={mapVersion}
+                  pointed={pointed}
+                  view={zoneView}
+                  setView={setZoneView}
+                  geo={geo}
+                  a={stat}
+                  grid={grid}
+                  select={drill}
+                  light={light}
+                />
               )}
             </aside>
           </HourContext.Provider>
@@ -579,9 +603,13 @@ function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
           <span>GSM fleet telemetry · Source time · Algeria</span>
         </div>
       </main>
+      {tour && (proj ? !!model : !!stat) && (
+        <Tour mode={mode} detail={!!details} close={() => toggleTour(false)} />
+      )}
       {help && <Guide meta={meta} stat={stat} close={() => guide(false)} />}
     </>
   )
 }
 const empty: Outlook['cells'] = []
-createRoot(document.getElementById('root')!).render(<Boot />)
+const root = document.getElementById('root')
+if (root) createRoot(root).render(<Boot />)

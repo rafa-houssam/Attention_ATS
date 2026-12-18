@@ -1,5 +1,23 @@
-import { useRef, useState, type PointerEvent, createContext, useContext } from 'react'
-import { ChevronLeft, ChevronRight, CalendarDays, Undo2, ArrowUpRight, X } from 'lucide-react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  createContext,
+  useContext,
+} from 'react'
+import {
+  ChartColumn,
+  ChartSpline,
+  ChevronLeft,
+  ChevronRight,
+  CalendarDays,
+  Undo2,
+  ArrowUpRight,
+  X,
+} from 'lucide-react'
 import {
   type Span,
   type Stat,
@@ -143,6 +161,82 @@ export function Dates({
   )
 }
 
+// The overlay uses complete runs only. Gaps cannot become artificial valleys.
+export function trendValues(
+  rows: number[][],
+  idx: number,
+  missing: Map<number, number>,
+  period: number,
+) {
+  let run = 0,
+    sum = 0
+  return rows.map(([t], i) => {
+    if (!missing.get(Math.floor(t / DAY) * DAY)) {
+      sum = 0
+      run = 0
+      return null
+    }
+    run++
+    sum += rows[i][idx]
+    if (run > period) sum -= rows[i - period][idx]
+    return run >= period ? sum / period : null
+  })
+}
+
+function Trend({
+  values,
+  peak,
+  area = false,
+}: {
+  values: (number | null)[]
+  peak: number
+  area?: boolean
+}) {
+  const id = useId()
+  const graph = useMemo(() => {
+    let line = '',
+      fill = ''
+    values.forEach((value, i) => {
+      if (value == null) return
+      const x = ((i + 0.5) * 1000) / values.length,
+        y = 100 - (value / peak) * 100
+      const point = x.toFixed(2) + ',' + y.toFixed(2)
+      const start = values[i - 1] == null
+      line += (start ? 'M' : 'L') + point
+      fill += (start ? 'M' + x + ',100' : '') + 'L' + point
+      if (values[i + 1] == null) {
+        fill += 'L' + x + ',100Z'
+        if (start) line += 'h2'
+      }
+    })
+    return { line, fill }
+  }, [values, peak])
+  return (
+    <svg className="overlay" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+      {area && (
+        <>
+          <defs>
+            <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+              <stop stopColor="#16b49c" stopOpacity=".32" />
+              <stop offset="1" stopColor="#16b49c" stopOpacity=".025" />
+            </linearGradient>
+          </defs>
+          <path d={graph.fill} fill={'url(#' + id + ')'} />
+        </>
+      )}
+      <path
+        d={graph.line}
+        fill="none"
+        stroke={area ? '#007b6d' : '#d87827'}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+        strokeWidth="2"
+      />
+    </svg>
+  )
+}
+
 type Props = {
   a?: Stat
   b?: Stat
@@ -155,8 +249,13 @@ type Props = {
 }
 export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Props) {
   const [idx, metric] = useState(1)
+  const [trend, setTrend] = useState(true)
   const [pos, set] = useState<number | null>(null),
     [drag, begin] = useState<number | null>(null)
+  useEffect(() => {
+    set(null)
+    begin(null)
+  }, [a])
   const rows = a?.series ?? [],
     num = rows.length,
     step = a?.step || DAY
@@ -164,7 +263,13 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
   const peak = Math.max(1, ...rows.map((r) => r[idx]), ...(same ? b.series.map((r) => r[idx]) : []))
   const peakText = (v: number) => (idx === 1 ? compact(v) : compact(v / HOUR) + 'h')
   const label = (t: number) => date(t, false) + (step < DAY ? ' ' + clock(t) : '')
-  const missing = new Map(meta.days)
+  const missing = useMemo(() => new Map(meta.days), [meta.days])
+  const period = trend && step === DAY && num >= 45 ? 7 : 1
+  const line = useMemo(() => trendValues(rows, idx, missing, period), [rows, idx, missing, period])
+  const lineB = useMemo(
+    () => trendValues(b?.series ?? [], idx, missing, period),
+    [b, idx, missing, period],
+  )
   const tt = pos != null ? rows[pos] : undefined
   const length = span[1] - span[0]
   const end = meta.days.findLast(([t, n]) => n > 0 && t < span[1])?.[0]
@@ -177,12 +282,13 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
     ['24h', DAY],
     ['1h', HOUR],
   ] as const
+  const isTrend = trend && num > 1
   const value = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
     return clamp(Math.floor(((e.clientX - box.left) * num) / box.width), 0, num - 1)
   }
   function finish(i: number) {
-    if (!rows[i] || drag === null) return
+    if (drag === null || !rows[i] || !rows[drag]) return
     const left = Math.max(rows[Math.min(i, drag)][0], span[0])
     const right = Math.min(rows[Math.max(i, drag)][0] + step, span[1])
     begin(null)
@@ -201,18 +307,38 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
             Hours
           </button>
         </div>
+        <div className="switch chartStyle">
+          <button
+            title="Trend line"
+            aria-label="Trend line"
+            aria-pressed={trend}
+            onClick={() => setTrend(true)}
+            className={trend ? 'on' : ''}
+          >
+            <ChartSpline size={16} />
+          </button>
+          <button
+            title="Bars"
+            aria-label="Bars"
+            aria-pressed={!trend}
+            onClick={() => setTrend(false)}
+            className={trend ? '' : 'on'}
+          >
+            <ChartColumn size={16} />
+          </button>
+        </div>
         {second ? (
           <span className="comparisonLegend">
             {same ? (
               <>
-                <b style={{ color: '#00867c' }}>A ▰</b>　 B ━　 · aligned by bucket
+                <b style={{ color: '#00867c' }}>A</b> vs B · aligned by bucket
               </>
             ) : (
               'A only · match period lengths to overlay B'
             )}
           </span>
         ) : (
-          <span className="hint">Drag to zoom · Click a {step === DAY ? 'day' : 'bar'}</span>
+          <span className="hint">Drag to zoom · Pick {step === DAY ? 'a day' : 'an hour'}</span>
         )}
         <div className="row presets">
           <button title="Undo zoom" disabled={!canUndo} onClick={undo}>
@@ -253,7 +379,36 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
           <span>0</span>
         </div>
         <div
-          className="plot"
+          className={'plot ' + (isTrend ? 'withTrend' : '')}
+          tabIndex={0}
+          role="slider"
+          aria-label="Timeline. Use arrows to inspect an interval, Enter to zoom"
+          aria-valuemin={1}
+          aria-valuemax={num || 1}
+          aria-valuenow={(pos ?? 0) + 1}
+          aria-valuetext={
+            rows[pos ?? 0]
+              ? label(rows[pos ?? 0][0]) + ' ' + peakText(rows[pos ?? 0][idx])
+              : 'No observations'
+          }
+          onKeyDown={(e) => {
+            if (!num) return
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+              e.preventDefault()
+              set(clamp((pos ?? 0) + (e.key === 'ArrowLeft' ? -1 : 1), 0, num - 1))
+            }
+            if (e.key === 'Home' || e.key === 'End') {
+              e.preventDefault()
+              set(e.key === 'Home' ? 0 : num - 1)
+            }
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              const t = rows[clamp(pos ?? 0, 0, num - 1)][0]
+              if (num > 1) change([Math.max(span[0], t), Math.min(t + step, span[1])])
+              set(null)
+            }
+          }}
+          onBlur={() => set(null)}
           onPointerDown={(e) => {
             if (!num) return
             e.currentTarget.setPointerCapture(e.pointerId)
@@ -261,7 +416,9 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
             set(value(e))
           }}
           onPointerUp={(e) => finish(value(e))}
-          onPointerMove={(e) => set(value(e))}
+          onPointerMove={(e) => {
+            if (num) set(value(e))
+          }}
           onPointerCancel={() => begin(null)}
           onPointerLeave={() => set(null)}
         >
@@ -280,23 +437,19 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
                   style={{
                     height: ((idx === 1 ? n : seconds) / peak) * 100 + '%',
                     minHeight: n ? 1 : 0,
+                    opacity:
+                      isTrend && pos !== i && line[i] != null ? (period > 1 ? 0.15 : 0.035) : 1,
                   }}
                 />
               </div>
             )
           })}
-          {same && (
-            <svg className="overlay" viewBox="0 0 1000 100" preserveAspectRatio="none">
-              <polyline
-                points={b.series
-                  .map((r, i) => [((i + 0.5) * 1000) / num, 100 - (r[idx] / peak) * 100].join(','))
-                  .join(' ')}
-                fill="none"
-                stroke="#e78a40"
-                vectorEffect="non-scaling-stroke"
-                strokeWidth="1.7"
-              />
-            </svg>
+          {isTrend && <Trend values={line} peak={peak} area />}
+          {same && <Trend values={lineB} peak={peak} />}
+          {tt && pos !== null && (
+            <div className="crosshair" style={{ left: ((pos + 0.5) / num) * 100 + '%' }}>
+              <i style={{ bottom: (100 * tt[idx]) / peak + '%' }} />
+            </div>
           )}
           {drag !== null && pos !== null && (
             <div
@@ -310,12 +463,18 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
           {tt && pos !== null && (
             <div
               className="chartTip"
-              style={{ left: clamp(((pos + 0.5) * 100) / num, 12, 88) + '%' }}
+              style={{
+                left:
+                  'clamp(min(50%, 95px), ' +
+                  ((pos + 0.5) * 100) / num +
+                  '%, max(50%, 100% - 95px))',
+              }}
             >
               <b>{label(tt[0])}</b>
               <div>
                 {fmt(tt[1])} events · {(tt[2] / 3600).toFixed(1)} h
               </div>
+              {period > 1 && line[pos] != null && <div>7-day mean · {peakText(line[pos])}</div>}
               {same && (
                 <div>
                   B · {label(b.series[pos][0])} · {peakText(b.series[pos][idx])}
@@ -328,8 +487,14 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
           )}
           <div className="ticks">
             {rows.map(([t], i) =>
-              i % Math.ceil(num / 10) === 0 ? (
-                <span key={t} style={{ left: (i * 100) / num + '%' }}>
+              i % Math.ceil(num / (step === DAY || length <= DAY ? 9 : 6)) === 0 ? (
+                <span
+                  key={t}
+                  style={{
+                    left: (i * 100) / num + '%',
+                    transform: i / num > 0.89 ? 'translateX(-80%)' : undefined,
+                  }}
+                >
                   {step === DAY ? date(t, false) : length > DAY ? label(t) : clock(t)}
                 </span>
               ) : null,
@@ -338,11 +503,12 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
         </div>
       </div>
       <div className="row timeFoot">
+        {period > 1 && <span className="lineKey">7-day mean</span>}
         <span className="hatch" />
-        No starts in source day <span className="hatch low" /> Fewer than 500{' '}
+        No source starts <span className="hatch low" /> Under 500 starts{' '}
         <span className="right">
-          Each interval counts once per overlapping {step === DAY ? 'day' : 'hour'}. Hours split at
-          boundaries.
+          {period > 1 ? 'Faint bars show daily values. ' : ''}Intervals count once per overlapping{' '}
+          {step === DAY ? 'day' : 'hour'}.
         </span>
       </div>
     </section>
@@ -353,6 +519,7 @@ export function Heat({ stat }: { stat: Stat }) {
   const [which, metric] = useState(2)
   const [pos, focus] = useState<number | null>(null)
   const [slot, pick] = useState<number | null>(null)
+  const [tabStop, setTabStop] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null)
   const control = useContext(HourContext)!
   const chosen = slot ?? 0
@@ -396,9 +563,33 @@ export function Heat({ stat }: { stat: Stat }) {
                     pick(k * 24 + h)
                     dialog.current?.showModal()
                   }}
-                  onFocus={() => focus(k * 24 + h)}
+                  tabIndex={tabStop === k * 24 + h ? 0 : -1}
+                  onFocus={() => {
+                    focus(k * 24 + h)
+                    setTabStop(k * 24 + h)
+                  }}
+                  onKeyDown={(e) => {
+                    const offsets: Record<string, number> = {
+                      ArrowLeft: -1,
+                      ArrowRight: 1,
+                      ArrowUp: -24,
+                      ArrowDown: 24,
+                    }
+                    const delta = offsets[e.key]
+                    if (!delta) return
+                    e.preventDefault()
+                    const target = k * 24 + h + delta
+                    const buttons = e.currentTarget.closest('.heat')?.querySelectorAll('button')
+                    buttons?.[target]?.focus()
+                  }}
                   onMouseEnter={() => focus(k * 24 + h)}
-                  aria-label={d + ' ' + h + 'h ' + fmt(n) + ' events'}
+                  aria-label={
+                    d +
+                    ' ' +
+                    h +
+                    'h ' +
+                    (which === 2 ? fmt(n) + ' events' : (t / HOUR).toFixed(2) + ' event hours')
+                  }
                   style={{
                     backgroundColor: val
                       ? 'rgba(0,131,128,' + (0.11 + 0.89 * Math.pow(val / max, 0.68)) + ')'
@@ -421,8 +612,10 @@ export function Heat({ stat }: { stat: Stat }) {
       {max > 0 && row ? (
         <small className="peak">
           {pos === null ? 'Peak · ' : ''}
-          {weekdays[row[0]]} {String(row[1]).padStart(2, '0')}:00 · {fmt(row[2])} active events ·{' '}
-          {fmt(row[3] / HOUR)} h
+          {weekdays[row[0]]} {String(row[1]).padStart(2, '0')}:00 ·{' '}
+          {which === 2
+            ? compact(row[2]) + ' active events'
+            : compact(row[3] / HOUR) + ' event hours'}
         </small>
       ) : (
         <small>No matching intervals</small>

@@ -1,27 +1,28 @@
 @font-face {
-  font-family: 'Inter Variable';
-  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-family: 'Roboto';
+  src: url('@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2') format('woff2');
   font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
-  font-family: Manrope;
-  src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2');
+  font-family: Montserrat;
+  src: url('@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2')
+    format('woff2');
   font-weight: 200 800;
   font-display: swap;
 }
 :root {
-  --ink: #10283e;
-  --muted: #5c7184;
-  --stroke: #dce4eb;
-  --teal: #007c74;
-  --pale: #e5f6f3;
+  --ink: #122f37;
+  --muted: #516b74;
+  --stroke: #dce6e5;
+  --teal: #007561;
+  --pale: #e0f5ed;
   --gap: 16px;
   --max: 1720px;
   --pad: clamp(18px, 2.4vw, 42px);
   color: var(--ink);
   font:
-    13px 'Inter Variable',
+    14px 'Roboto',
     sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -30,8 +31,8 @@
   box-sizing: border-box;
 }
 body {
-  background: #f3f6f9;
-  min-width: 335px;
+  background: #f2f6f5;
+  min-width: 320px;
 }
 img,
 svg {
@@ -71,7 +72,7 @@ button:disabled {
   outline-offset: 2px;
 }
 select {
-  font-size: 12px;
+  font-size: 13px;
   color: #486076;
 }
 input[type='checkbox'] {
@@ -87,7 +88,7 @@ small,
 .hint,
 .caption,
 .scope {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -97,9 +98,9 @@ small {
 h2,
 h3,
 .brand {
-  font-family: Manrope, sans-serif;
-  letter-spacing: -0.035em;
-  font-weight: 800;
+  font-family: Montserrat, sans-serif;
+  letter-spacing: -0.025em;
+  font-weight: 690;
   margin: 0;
 }
 h2 {
@@ -169,7 +170,7 @@ main {
 .brand {
   font-size: 21px;
   letter-spacing: -0.05em;
-  font-weight: 800;
+  font-weight: 690;
 }
 nav {
   height: 100%;
@@ -183,8 +184,8 @@ nav button {
   height: 100%;
   padding: 0 8px;
   color: #607388;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 570;
   gap: 8px;
 }
 nav .active {
@@ -204,7 +205,7 @@ nav .active:after {
   gap: 20px;
 }
 .badge {
-  font-size: 11.5px;
+  font-size: 12px;
   background: #edf4f7;
   border-radius: 6px;
   font-weight: 650;
@@ -220,7 +221,7 @@ nav .active:after {
 }
 .guideBtn,
 .reset {
-  font-size: 12px;
+  font-size: 13px;
   color: #53697e;
 }
 .toolbar {
@@ -240,7 +241,7 @@ nav .active:after {
   border-radius: 9px;
   box-shadow: 0 1px 2px #12334a06;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .btn:hover,
 .square:hover,
@@ -272,7 +273,7 @@ nav .active:after {
   padding: 0 33px 0 36px;
   height: 100%;
   color: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .kind svg {
   pointer-events: none;
@@ -305,59 +306,10 @@ nav .active:after {
   gap: 0;
   padding: 15px 0;
 }
-.stat {
-  padding: 0 clamp(14px, 1.6vw, 26px);
-  gap: 13px;
-  position: relative;
-}
-.stat + .stat {
-  border-left: 1px solid var(--stroke);
-}
-.stat small {
-  font-weight: 550;
-  font-size: 12px;
-  line-height: 1.3;
-}
-.stat strong {
-  display: block;
-  font-size: clamp(20px, 1.62vw, 28px);
-  font-family: Manrope;
-  letter-spacing: -0.045em;
-  font-weight: 800;
-  line-height: 1.3;
-}
-.metricHelp {
-  margin-left: auto;
-  font-size: 11px;
-  max-width: 85px;
-  color: var(--muted);
-  line-height: 1.4;
-}
-.icon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  background: #e2f6f2;
-  border-radius: 11px;
-  color: #00877b;
-}
-.i1 {
-  background: #eaf1fe;
-  color: #3b70cc;
-}
-.i2 {
-  background: #fff1de;
-  color: #b96610;
-}
-.i3 {
-  background: #f0edff;
-  color: #7253c7;
-}
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(318px, 26.25vw, 410px);
-  grid-template-rows: clamp(462px, calc(100dvh - 447px), 750px);
+  grid-template-columns: minmax(0, 1fr) clamp(334px, 27.5vw, 425px);
+  grid-template-rows: clamp(475px, calc(100dvh - 430px), 750px);
   gap: var(--gap);
   margin-bottom: var(--gap);
 }
@@ -424,7 +376,7 @@ nav .active:after {
   padding: 0 11px;
   height: 35px;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .mapsearch input {
   background: transparent;
@@ -454,7 +406,7 @@ nav .active:after {
   padding: 8px;
   display: grid;
   color: var(--ink);
-  font-size: 12px;
+  font-size: 13px;
 }
 .popup button,
 .popup label {
@@ -501,19 +453,19 @@ nav .active:after {
   left: 17px;
   display: block;
   padding: 11px 13px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   border-color: #ffffff21;
   min-width: 207px;
 }
 .legendHead {
   display: flex;
   gap: 12px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 650;
 }
 .legendHead button {
-  color: #9cadbf;
-  font-size: 11.5px;
+  color: #c2d1df;
+  font-size: 12px;
   font-weight: 600;
 }
 .legendHead button.on {
@@ -526,7 +478,7 @@ nav .active:after {
   margin-top: 10px;
   gap: 11px;
 }
-.key span {
+.key button {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -575,14 +527,14 @@ nav .active:after {
 .mapTip {
   z-index: 4;
   pointer-events: none;
-  font-size: 12px;
+  font-size: 13px;
   padding: 13px;
   width: 220px;
   line-height: 1.55;
 }
 .mapTip small {
   color: #adc4d8;
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 .mapTip p {
   color: #77eedc;
@@ -595,7 +547,7 @@ nav .active:after {
   top: 52%;
   transform: translate(-50%, -50%);
   padding: 10px;
-  font-size: 12px;
+  font-size: 13px;
 }
 button.mapNotice {
   pointer-events: all;
@@ -604,7 +556,7 @@ button.mapNotice {
   padding: 0 16px;
   color: #4c6477;
   min-height: 40px;
-  font-size: 11.5px;
+  font-size: 12px;
   justify-content: flex-start;
   text-align: left;
   font-weight: 470;
@@ -630,38 +582,12 @@ aside {
 .rankHead {
   margin-bottom: 14px;
 }
-.micro {
-  font-size: 10.5px;
-  color: var(--muted);
-  font-weight: 560;
-  gap: 0;
-  padding: 0 18px 8px 0;
-  border-bottom: 1px solid #e5ebf1;
-}
-.micro span:first-child {
-  flex: 1;
-}
-.micro span + span,
-.rank > span:nth-child(3),
-.rank > b {
-  width: 19%;
-  text-align: right;
-  white-space: nowrap;
-}
 .list {
   min-height: 125px;
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: #d7e2e7 transparent;
   flex: 1;
-}
-.rank {
-  width: 100%;
-  height: 43px;
-  gap: 0;
-  font-size: 12px;
-  border-bottom: 1px solid #eaf0f4;
-  font-weight: 500;
 }
 .rank:hover,
 .example:hover,
@@ -670,41 +596,12 @@ aside {
 .segments .chosen {
   background: #f0f8f7;
 }
-.rank .num {
-  font-size: 10.5px;
-  color: #8193a2;
-  width: 24px;
-  text-align: left;
-}
-.rank .zone {
-  display: block;
-  flex: 1;
-  text-align: left;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-weight: 620;
-}
-.meter {
-  display: block;
-  overflow: hidden;
-  background: #eff3f6;
-  border-radius: 2px;
-  height: 4px;
-  width: 88%;
-  margin-top: 4px;
-}
-.meter i {
-  border-radius: 2px;
-  display: block;
-  height: 100%;
-}
 .rank svg {
   color: #8b9bab;
   margin-left: 4px;
 }
 .caption {
-  font-size: 10.5px;
+  font-size: 11.5px;
   padding: 8px 0 0;
 }
 .rhythm {
@@ -723,8 +620,8 @@ aside {
 }
 .heat span,
 .heat small {
-  font-size: 9.5px;
-  color: #657c8d;
+  font-size: 11px;
+  color: #55717c;
 }
 .heat button {
   height: clamp(9px, 1.22vh, 14px);
@@ -739,7 +636,7 @@ aside {
   margin-top: 2px;
 }
 .peak {
-  font-size: 10.5px;
+  font-size: 11.5px;
   white-space: normal;
   margin-top: 5px;
 }
@@ -755,7 +652,7 @@ aside {
   text-align: right;
   padding: 10px 8px;
   border-top: 1px solid var(--stroke);
-  font-size: 12px;
+  font-size: 13px;
 }
 .hourList button:hover {
   background: #eff8f7;
@@ -793,7 +690,7 @@ aside {
 .presets button,
 .tag {
   padding: 6px 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   min-height: 26px;
   color: var(--muted);
   border-radius: 6px;
@@ -827,7 +724,7 @@ aside {
   margin: -6px 0;
   text-align: right;
   width: 36px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 .plot {
@@ -879,8 +776,8 @@ aside {
   position: absolute;
   bottom: -21px;
   width: 100%;
-  font-size: 10px;
-  color: #5c7184;
+  font-size: 11px;
+  color: #516b74;
   height: 14px;
   white-space: nowrap;
 }
@@ -915,14 +812,14 @@ aside {
   color: white;
   padding: 10px 13px;
   border-radius: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.7;
   pointer-events: none;
 }
 .timeFoot {
   color: var(--muted);
   gap: 6px;
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 .hatch {
   width: 12px;
@@ -934,13 +831,13 @@ aside {
   margin-left: 9px;
 }
 .comparisonLegend {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #92602b;
 }
 .pageFoot {
   justify-content: space-between;
   padding: 14px 2px 20px;
-  font-size: 10px;
+  font-size: 11px;
   color: #667c90;
 }
 .pageFoot span:first-child {
@@ -982,7 +879,7 @@ aside {
   text-align: right;
   padding: 9px 0;
   border-bottom: 1px solid #e8eef2;
-  font-size: clamp(10px, 0.84vw, 13px);
+  font-size: clamp(11px, 0.9vw, 13px);
 }
 .diff > div > :first-child {
   text-align: left;
@@ -1008,26 +905,6 @@ aside {
   display: block;
   margin-top: 4px;
 }
-.split {
-  display: flex;
-  height: 7px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #f2f4f6;
-  margin: 14px 0 6px;
-}
-.local {
-  background: #178e85;
-}
-.moving {
-  background: #518bd4;
-}
-.unknown {
-  background: #abbac5;
-}
-.suspect {
-  background: #e6914e;
-}
 .breakdown {
   display: flex;
   gap: 6px 10px;
@@ -1052,7 +929,7 @@ aside {
   border-bottom: 1px solid #e6edf0;
   justify-content: flex-start;
   text-align: left;
-  font-size: 12px;
+  font-size: 13px;
   gap: 10px;
 }
 .segments button b,
@@ -1065,7 +942,7 @@ aside {
   color: var(--muted);
 }
 .segCard {
-  font-size: 12px;
+  font-size: 13px;
   background: #eff5f7;
   border-radius: 10px;
   padding: 11px;
@@ -1096,7 +973,7 @@ aside {
   background: #fff4e1;
   color: #87521c !important;
   padding: 10px 12px;
-  font-size: 12px;
+  font-size: 13px;
   border-radius: 9px;
 }
 .forecasts {
@@ -1117,12 +994,12 @@ aside {
   margin-bottom: 16px;
 }
 .forecastNum {
-  font: 800 28px Manrope;
+  font: 800 28px Montserrat;
   margin-top: 14px;
 }
 .forecastNum small {
   display: inline;
-  font: 550 12px 'Inter Variable';
+  font: 550 12px 'Roboto';
   color: var(--teal);
 }
 .fchart {
@@ -1158,7 +1035,7 @@ aside {
 }
 .bar b,
 .bars small {
-  font-size: 10.5px;
+  font-size: 11.5px;
   position: absolute;
   bottom: calc(100% + 5px);
   left: 50%;
@@ -1193,7 +1070,7 @@ aside {
   align-items: center;
   gap: 12px;
   margin-bottom: 9px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .modelBars > div > span {
   width: 104px;
@@ -1231,7 +1108,7 @@ dialog h2 {
 }
 .qualityGrid {
   grid-template-columns: 1fr 1fr;
-  font-size: 12px;
+  font-size: 13px;
 }
 .qualityGrid b {
   font-size: 16px;
@@ -1276,12 +1153,6 @@ dialog h2 {
   }
 }
 @media (max-width: 1350px) {
-  .metricHelp {
-    display: none;
-  }
-  .stat:last-child .metricHelp {
-    display: block;
-  }
   .notice > span {
     display: none;
   }
@@ -1346,7 +1217,6 @@ dialog h2 {
   }
 }
 @media (max-width: 1100px) {
-  .stat:last-child .metricHelp,
   .timeHead .hint,
   .scope,
   .badge {
@@ -1357,7 +1227,7 @@ dialog h2 {
   }
   .toolbar .btn,
   .toolbar select {
-    font-size: 12px;
+    font-size: 13px;
   }
   .notice {
     padding: 6px 12px;
@@ -1369,7 +1239,7 @@ dialog h2 {
     gap: 9px;
   }
   .workspace {
-    grid-template-columns: minmax(0, 1fr) 310px;
+    grid-template-columns: minmax(0, 1fr) 325px;
   }
   .headRight {
     gap: 8px;
@@ -1440,9 +1310,6 @@ dialog h2 {
     grid-template-columns: 1fr;
     gap: 12px;
   }
-  .stat .icon {
-    display: none;
-  }
   .stat strong {
     font-size: 18px;
   }
@@ -1492,7 +1359,7 @@ dialog h2 {
     justify-content: space-around;
   }
   nav button {
-    font-size: 12px;
+    font-size: 13px;
   }
   .stats {
     grid-template-columns: 1fr 1fr;
@@ -1500,11 +1367,6 @@ dialog h2 {
   }
   .stat:nth-child(3) {
     border: none;
-  }
-  .stat .icon {
-    display: grid;
-    width: 28px;
-    height: 30px;
   }
   .stat small {
     font-size: 11px;
@@ -1583,7 +1445,7 @@ dialog h2 {
   }
   .chartTip {
     white-space: nowrap;
-    font-size: 10px;
+    font-size: 11px;
   }
   .pageFoot {
     font-size: 8px;
