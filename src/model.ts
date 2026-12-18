@@ -1,6 +1,29 @@
 import { useEffect, useState } from 'react'
 import { cellToLatLng, getResolution } from 'h3-js'
 
+// A canvas keeps the fallback lettering until explicitly redrawn. Invalidate it
+// when the local variable font finishes loading, even if the view hasn't moved.
+export function useCanvasFont() {
+  const face = '600 14px Montserrat'
+  const [ready, setReady] = useState(() => !document.fonts || document.fonts.check(face))
+  useEffect(() => {
+    if (ready) return
+    let mounted = true
+    document.fonts
+      .load(face)
+      .then(() => {
+        if (mounted) setReady(true)
+      })
+      .catch(() => {
+        /* Keep the system fallback if the font file is unavailable. */
+      })
+    return () => {
+      mounted = false
+    }
+  }, [ready])
+  return ready ? 'Montserrat, sans-serif' : 'sans-serif'
+}
+
 export const DAY = 86400,
   HOUR = 3600
 export type Span = [number, number]

@@ -1,10 +1,4 @@
 @font-face {
-  font-family: 'Roboto';
-  src: url('@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
   font-family: Montserrat;
   src: url('@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2')
     format('woff2');
@@ -12,27 +6,26 @@
   font-display: swap;
 }
 :root {
-  --ink: #141219;
-  --muted: #625e6c;
-  --stroke: #e6e4ec;
-  --accent: #6434cf;
-  --accent-strong: #472392;
-  --series: #784ae0;
-  --secondary: #373240;
-  --pale: #eee8ff;
-  --hover: #f7f4ff;
-  --track: #eeebf5;
-  --surface: #f5f4f7;
-  --focus: #9669f5;
+  --ink: #000000;
+  --accent: #ea4865;
+  --accent-strong: #a61b38;
+  --series: var(--accent);
+  --secondary: #252525;
+  --muted: #5c5c5c;
+  --stroke: #e6e6e6;
+  --pale: #ffe9ee;
+  --hover: #fff5f7;
+  --track: #eeeeee;
+  --surface: #f6f6f6;
+  --focus: var(--accent);
   --gap: 16px;
   --max: 1720px;
   --pad: clamp(18px, 2.4vw, 42px);
   color: var(--ink);
   font:
-    14px 'Roboto',
+    450 14px Montserrat,
     sans-serif;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
 }
 * {
   box-sizing: border-box;
@@ -68,7 +61,7 @@ button {
   gap: 7px;
 }
 button:not(:disabled):hover {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 button:disabled {
   opacity: 0.34;
@@ -89,7 +82,7 @@ p {
   font-size: 13px;
   line-height: 1.55;
   margin: 10px 0 14px;
-  color: #56515f;
+  color: #4c4c4c;
 }
 small,
 .hint,
@@ -105,9 +98,7 @@ small {
 h2,
 h3,
 .brand {
-  font-family: Montserrat, sans-serif;
-  letter-spacing: -0.02em;
-  font-weight: 660;
+  font-weight: 600;
   margin: 0;
 }
 h2 {
@@ -118,7 +109,7 @@ h3 {
   font-size: 15px;
 }
 b {
-  font-weight: 650;
+  font-weight: 600;
 }
 a {
   color: inherit;
@@ -175,8 +166,7 @@ main {
   position: relative;
 }
 .brand {
-  font-size: 22px;
-  font-weight: 685;
+  font-size: 23px;
   white-space: nowrap;
 }
 .brand b {
@@ -196,10 +186,13 @@ nav button {
   padding: 0 8px;
   color: var(--muted);
   font-size: 14px;
-  font-weight: 570;
+  font-weight: 600;
   gap: 8px;
 }
 nav .active {
+  color: var(--ink);
+}
+nav .active svg {
   color: var(--accent);
 }
 nav .active:after {
@@ -219,13 +212,13 @@ nav .active:after {
   font-size: 12px;
   background: var(--pale);
   border-radius: 6px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--secondary);
   padding: 7px 10px;
   gap: 7px;
 }
 .badge i {
-  background: #ee9450;
+  background: var(--accent);
   border-radius: 100%;
   width: 7px;
   height: 7px;
@@ -248,9 +241,9 @@ nav .active:after {
   padding: 0 13px;
   background: white;
   height: 36px;
-  border: 1px solid #dcd8e6;
+  border: 1px solid #dddddd;
   border-radius: 9px;
-  box-shadow: 0 1px 2px #1e172f06;
+  box-shadow: 0 1px 2px #00000006;
   gap: 8px;
   font-size: 13.5px;
 }
@@ -261,7 +254,8 @@ nav .active:after {
 }
 .primary,
 .primary:hover {
-  color: white !important;
+  color: var(--ink) !important;
+  font-weight: 600;
   background: var(--accent);
   border: 0;
 }
@@ -305,7 +299,7 @@ nav .active:after {
 .stats {
   background: white;
   border-radius: 15px;
-  box-shadow: 0 2px 7px #24183b08;
+  box-shadow: 0 2px 7px #00000008;
   border: 1px solid var(--stroke);
 }
 .stats {
@@ -332,7 +326,7 @@ nav .active:after {
   flex: 1;
   min-height: 0;
   color: white;
-  background: #1d1b26;
+  background: #1a1a1a;
   border-radius: 14px 14px 0 0;
   overflow: hidden;
   isolation: isolate;
@@ -373,10 +367,10 @@ nav .active:after {
 .mapTools button,
 .mapTip,
 .mapNotice {
-  background: #191622f2;
+  background: #121212f2;
   border: 1px solid #ffffff38;
   border-radius: 9px;
-  box-shadow: 0 3px 10px #1c143120;
+  box-shadow: 0 3px 10px #00000020;
   color: white;
   backdrop-filter: blur(10px);
 }
@@ -391,19 +385,19 @@ nav .active:after {
   background: transparent;
   outline: none;
   border: 0;
-  width: 120px;
+  width: 148px;
   color: white;
   padding: 0;
 }
 .mapsearch input::placeholder {
-  color: #e2dff0;
+  color: #e5e5e5;
 }
 .mapsearch:focus-within {
   outline: 1px solid var(--focus);
 }
 .map button:hover:not(.popup button),
 .map a:hover {
-  color: #d3bfff;
+  color: #ff94a7;
 }
 .popup {
   position: absolute;
@@ -411,7 +405,7 @@ nav .active:after {
   min-width: 215px;
   background: white;
   border-radius: 12px;
-  box-shadow: 0 5px 18px #23193630;
+  box-shadow: 0 5px 18px #00000030;
   padding: 8px;
   display: grid;
   color: var(--ink);
@@ -470,18 +464,18 @@ nav .active:after {
   display: flex;
   gap: 12px;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 }
 .legendHead button {
-  color: #cdc8dd;
+  color: #cfcfcf;
   font-size: 12px;
   font-weight: 600;
 }
 .legendHead button.on {
-  color: #f6faff;
+  color: #ffffff;
   text-decoration: underline;
   text-underline-offset: 4px;
-  text-decoration-color: #d3bfff;
+  text-decoration-color: #ff94a7;
 }
 .key {
   margin-top: 10px;
@@ -501,7 +495,7 @@ nav .active:after {
   border-radius: 2px;
 }
 .legendFoot {
-  color: #e2dff0;
+  color: #e5e5e5;
   margin-top: 5px;
   gap: 6px;
 }
@@ -516,7 +510,7 @@ nav .active:after {
   width: 9px;
   height: 9px;
   border-radius: 3px;
-  border: 1px solid #e2dff0;
+  border: 1px solid #e5e5e5;
 }
 .source {
   bottom: 12px;
@@ -524,11 +518,11 @@ nav .active:after {
   font-size: 9.5px;
   text-align: right;
   text-shadow: 0 1px 3px #000;
-  color: #e2dff0;
+  color: #e5e5e5;
 }
 .source div {
   margin: 0 0 6px auto;
-  border-bottom: 2px solid #e2dff0;
+  border-bottom: 2px solid #e5e5e5;
   padding: 0 0 3px;
   white-space: nowrap;
   color: white;
@@ -542,13 +536,13 @@ nav .active:after {
   line-height: 1.55;
 }
 .mapTip small {
-  color: #cdc8dd;
+  color: #cfcfcf;
   font-size: 11.5px;
 }
 .mapTip p {
-  color: #d3bfff;
+  color: #ff94a7;
   margin: 6px 0;
-  font-weight: 650;
+  font-weight: 600;
 }
 .mapNotice {
   pointer-events: none;
@@ -572,7 +566,7 @@ button.mapNotice {
 }
 .notice svg,
 .notice span {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .notice span {
   white-space: nowrap;
@@ -595,7 +589,7 @@ aside {
   min-height: 125px;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #dcd8e6 transparent;
+  scrollbar-color: #dddddd transparent;
   flex: 1;
 }
 .rank:hover,
@@ -606,7 +600,7 @@ aside {
   background: var(--hover);
 }
 .rank svg {
-  color: #948ba4;
+  color: #989898;
   margin-left: 4px;
 }
 .caption {
@@ -706,14 +700,14 @@ aside {
 }
 .switch button.on {
   background: white;
-  box-shadow: 0 1px 3px #1f16351c;
-  color: var(--accent);
+  box-shadow: 0 1px 3px #0000001c;
+  color: var(--accent-strong);
 }
 .presets button.on,
 .tag {
   background: var(--pale);
-  color: var(--accent);
-  font-weight: 650;
+  color: var(--accent-strong);
+  font-weight: 600;
 }
 .presets button:hover,
 .tag:hover {
@@ -752,7 +746,7 @@ aside {
   left: 0;
   right: 0;
   position: absolute;
-  border-top: 1px dashed #cfcadb73;
+  border-top: 1px dashed #cccccc73;
   pointer-events: none;
 }
 .slot {
@@ -776,10 +770,10 @@ aside {
 }
 .hatch,
 .absent {
-  background: repeating-linear-gradient(130deg, #f2f1f6, #f2f1f6 3px, #cac4d9 3px, #cac4d9 4px);
+  background: repeating-linear-gradient(130deg, #f2f2f2, #f2f2f2 3px, #cfcfcf 3px, #cfcfcf 4px);
 }
 .low {
-  background: #ffedd2;
+  background: #ffe5ea;
 }
 .ticks {
   position: absolute;
@@ -809,7 +803,7 @@ aside {
   width: 100%;
 }
 .brush {
-  background: #6d42d426;
+  background: #ea486526;
   border: 1px solid var(--accent);
 }
 .chartTip {
@@ -817,7 +811,7 @@ aside {
   z-index: 4;
   transform: translateX(-50%);
   bottom: 102%;
-  background: #1a1524;
+  background: #111111;
   color: white;
   padding: 10px 13px;
   border-radius: 8px;
@@ -841,7 +835,7 @@ aside {
 }
 .comparisonLegend {
   font-size: 12px;
-  color: #92602b;
+  color: var(--ink);
 }
 .pageFoot {
   justify-content: space-between;
@@ -851,7 +845,7 @@ aside {
 }
 .pageFoot span:first-child {
   letter-spacing: 0.09em;
-  font-weight: 630;
+  font-weight: 600;
 }
 .pad {
   padding: 19px;
@@ -871,7 +865,7 @@ aside {
 }
 .example svg,
 .back {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .example + small,
 .detail > .row + small {
@@ -971,16 +965,16 @@ aside {
   place-items: center;
   width: 20px;
   height: 20px;
-  background: #b294ff;
+  background: #ffa3b4;
   border-radius: 50%;
 }
 .endpoint + .endpoint b {
-  background: #ffc978;
+  background: #e7e7e7;
 }
 .warn,
 .warning {
-  background: #fff4e1;
-  color: #87521c !important;
+  background: #fff4f6;
+  color: var(--accent-strong) !important;
   padding: 10px 12px;
   font-size: 13px;
   border-radius: 9px;
@@ -1003,13 +997,17 @@ aside {
   margin-bottom: 16px;
 }
 .forecastNum {
-  font: 800 28px Montserrat;
+  font:
+    600 28px Montserrat,
+    sans-serif;
   margin-top: 14px;
 }
 .forecastNum small {
   display: inline;
-  font: 550 12px 'Roboto';
-  color: var(--accent);
+  font:
+    550 12px Montserrat,
+    sans-serif;
+  color: var(--accent-strong);
 }
 .fchart {
   margin: 15px 0;
@@ -1034,7 +1032,7 @@ aside {
   justify-content: center;
 }
 .bar {
-  background: #ab9acb;
+  background: #bcbcbc;
   border-radius: 4px 4px 0 0;
   width: 75%;
   position: relative;
@@ -1090,7 +1088,7 @@ aside {
 .modelBars i {
   height: 10px;
   border-radius: 3px;
-  background: #948ba4;
+  background: #989898;
   display: block;
 }
 .modelBars > div:nth-child(2) i {
@@ -1103,10 +1101,10 @@ dialog {
   border-radius: 17px;
   max-height: 86dvh;
   width: min(92vw, 575px);
-  box-shadow: 0 20px 80px #22193622;
+  box-shadow: 0 20px 80px #00000022;
 }
 dialog::backdrop {
-  background: #17132066;
+  background: #00000066;
   backdrop-filter: blur(3px);
 }
 dialog h2 {
@@ -1131,7 +1129,7 @@ dialog h2 {
   font-weight: 600;
 }
 .dates input {
-  border: 1px solid #dcd8e6;
+  border: 1px solid #dddddd;
   border-radius: 8px;
   display: block;
   padding: 10px;
@@ -1392,7 +1390,7 @@ dialog h2 {
     gap: 4px;
   }
   .mapsearch input {
-    width: 78px;
+    width: 96px;
   }
   .mapsearch,
   .mapTop .glass {

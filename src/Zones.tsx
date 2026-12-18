@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChartBar, ChartScatter, ChevronRight } from 'lucide-react'
-import { clamp, compact, duration, fmt, place, type Atlas, type Cell } from './model'
+import { clamp, compact, duration, fmt, place, useCanvasFont, type Atlas, type Cell } from './model'
 import { Heat } from './Charts'
 import type { Stat } from './model'
 
@@ -173,6 +173,7 @@ export function scatterLayout(rows: Cell[], w: number, h: number) {
 }
 function Scatter({ geo, rows, pointed, select, light }: Link & { rows: Cell[] }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const font = useCanvasFont()
   const [pos, set] = useState('')
   const [size, resize] = useState([0, 0])
   const [w, h] = size
@@ -191,10 +192,12 @@ function Scatter({ geo, rows, pointed, select, light }: Link & { rows: Cell[] })
     el.width = Math.round(w * dpr)
     el.height = Math.round(h * dpr)
     g.scale(dpr, dpr)
+    g.fillStyle = '#ffffff'
+    g.fillRect(0, 0, w, h)
     const { left, top, bottom, right, x, y, maxX, maxY, dots } = layout
-    g.font = '11px Roboto, sans-serif'
-    g.fillStyle = '#625e6c'
-    g.strokeStyle = '#e6e4ec'
+    g.font = '500 11px ' + font
+    g.fillStyle = '#555555'
+    g.strokeStyle = '#e6e6e6'
     g.lineWidth = 1
     g.textAlign = 'center'
     const xticks = w >= 350 ? 4 : 3,
@@ -231,22 +234,22 @@ function Scatter({ geo, rows, pointed, select, light }: Link & { rows: Cell[] })
     for (const p of dots) {
       g.beginPath()
       g.arc(p.x, p.y, rows.length < 80 ? 4 : 2.75, 0, Math.PI * 2)
-      g.fillStyle = p.row[2] / p.row[1] >= 420 ? '#de7639b8' : '#6f3ad78f'
+      g.fillStyle = p.row[2] / p.row[1] >= 420 ? '#ea4865c9' : '#0000007e'
       if (p.row[1] < 10) {
-        g.strokeStyle = '#958ba792'
+        g.strokeStyle = '#92929292'
         g.stroke()
       } else g.fill()
     }
     if (chosen) {
       g.beginPath()
       g.arc(chosen.x, chosen.y, 5, 0, Math.PI * 2)
-      g.fillStyle = '#17121f'
+      g.fillStyle = '#000000'
       g.fill()
       g.strokeStyle = 'white'
       g.lineWidth = 1.7
       g.stroke()
     }
-  }, [layout, w, h, chosen])
+  }, [font, layout, w, h, chosen])
   function inspect(id: string) {
     set(id)
     light(id)
@@ -293,7 +296,7 @@ function Scatter({ geo, rows, pointed, select, light }: Link & { rows: Cell[] })
             {duration(chosen.row[2] / chosen.row[1])} mean
           </>
         ) : (
-          '↑ Mean duration　→ Events · Orange ≥ 7 min'
+          '↑ Mean duration　→ Events · Rose ≥ 7 min'
         )}
       </small>
     </div>

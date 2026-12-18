@@ -21,8 +21,8 @@ export const pieces = (s: Stat): Slice[] =>
   [
     { name: 'Moving', value: s.moving, key: 'moving', color: 'var(--series)' },
     { name: 'Local', value: s.local, key: 'local', color: 'var(--secondary)' },
-    { name: 'Missing endpoint', value: s.unknown, key: 'unknown', color: '#afa8c2' },
-    { name: 'GPS flags', value: s.suspect, key: 'suspect', color: '#d67034' },
+    { name: 'Missing endpoint', value: s.unknown, key: 'unknown', color: '#b0b0b0' },
+    { name: 'GPS flags', value: s.suspect, key: 'suspect', color: 'var(--accent-strong)' },
   ].filter((x) => x.value > 0)
 const share = (value: number, total: number) => (total ? pct(value / total) : '—')
 export function Ring({

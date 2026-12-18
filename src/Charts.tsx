@@ -227,7 +227,7 @@ function Trend({
       <path
         d={graph.line}
         fill="none"
-        stroke={area ? 'var(--accent)' : '#d87827'}
+        stroke={area ? 'var(--accent)' : 'var(--ink)'}
         strokeLinecap="round"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
@@ -331,7 +331,7 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
           <span className="comparisonLegend">
             {same ? (
               <>
-                <b style={{ color: 'var(--accent)' }}>A</b> vs B · aligned by bucket
+                <b style={{ color: 'var(--accent-strong)' }}>A</b> vs B · aligned by bucket
               </>
             ) : (
               'A only · match period lengths to overlay B'

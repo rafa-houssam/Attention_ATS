@@ -27,6 +27,7 @@ import {
   type Segment,
   initView,
   useData,
+  useCanvasFont,
   clamp,
   place,
   fmt,
@@ -50,12 +51,12 @@ const border = (g: Cell) => cellToBoundary(g[0])
 // the same colours, with higher contrast against each background.
 const mapColours = {
   light: {
-    duration: ['#3279bc', '#6738c4', '#ce7b08', '#ba3b23'],
-    change: ['#6030bc', '#797485', '#c95809', '#217fab'],
+    duration: ['#969696', '#383838', '#ea4865', '#870b27'],
+    change: ['#000000', '#9b9b9b', '#ea4865', '#ffacbb'],
   },
   dark: {
-    duration: ['#70cdff', '#b79aff', '#ffd174', '#ff805c'],
-    change: ['#ba9aff', '#aaa5ba', '#ff9b62', '#6ccdf5'],
+    duration: ['#aaaaaa', '#ffffff', '#ea4865', '#ffb4c1'],
+    change: ['#ffffff', '#969696', '#ea4865', '#ffacbb'],
   },
 }
 export function viewForSegment(s: Segment): Camera | null {
@@ -139,6 +140,7 @@ export default function AtlasMap({
   segment,
   reset,
 }: Props) {
+  const font = useCanvasFont()
   const canvas = useRef<HTMLCanvasElement>(null),
     frame = useRef<HTMLDivElement>(null)
   const [size, resize] = useState([0, 0]),
@@ -375,16 +377,16 @@ export default function AtlasMap({
       g.restore()
     }
     const sea = g.createLinearGradient(0, 0, 0, h)
-    sea.addColorStop(0, light ? '#d7dfee' : '#110f20')
-    sea.addColorStop(1, light ? '#e7eaf5' : '#231e39')
+    sea.addColorStop(0, light ? '#dce1e4' : '#0f1011')
+    sea.addColorStop(1, light ? '#e2e6e8' : '#222629')
     g.fillStyle = sea
     g.fillRect(0, 0, w, h)
-    draw(layers.land, light ? '#c3cadb' : '#433e5b', 5)
-    draw(layers.land, light ? '#9fa8bd' : '#847e9e', 1.12, light ? '#faf9f7' : '#2a273b')
-    draw(layers.region, light ? '#d2d0d9' : '#504b63', 0.75)
-    if (roads) draw(layers.roads, light ? '#d5cbd0' : '#968eaa8c', view.z > 9 ? 1.6 : 0.65)
+    draw(layers.land, light ? '#ced3d5' : '#42464a', 5)
+    draw(layers.land, light ? '#989fa3' : '#83878b', 1.12, light ? '#fbfbfb' : '#282828')
+    draw(layers.region, light ? '#d6d6d6' : '#505050', 0.75)
+    if (roads) draw(layers.roads, light ? '#d4d4d4' : '#9595958c', view.z > 9 ? 1.6 : 0.65)
     g.lineWidth = 0.6
-    g.strokeStyle = light ? '#58536f18' : '#ccedff10'
+    g.strokeStyle = light ? '#00000012' : '#ffffff0f'
     const spacing = 10 ** Math.round(Math.log10(125 / s))
     for (
       let a = Math.ceil((view.lon - w / 2 / s) / spacing) * spacing;
@@ -410,8 +412,8 @@ export default function AtlasMap({
     }
     if (labels && view.z < 8) {
       g.textAlign = 'center'
-      g.fillStyle = light ? '#474054b0' : '#b9cde6a1'
-      g.font = '600 11px Montserrat, sans-serif'
+      g.fillStyle = light ? '#222222aa' : '#ffffffa1'
+      g.font = '600 11px ' + font
       for (const [txt, a, b] of [
         ['A L G E R I A', 2.5, 31.87],
         ['T U N I S I A', 9.65, 34.1],
@@ -453,7 +455,7 @@ export default function AtlasMap({
       const factor = 0.29 + 0.63 * amount
       const active = selected === c[0]
       polygon(pts, 0.99, x, y)
-      g.strokeStyle = active ? (light ? '#201a36' : '#fff') : light ? '#4b405f2b' : '#adcdd729'
+      g.strokeStyle = active ? (light ? '#000000' : '#fff') : light ? '#00000022' : '#ffffff24'
       g.lineWidth = active ? 1.7 : 0.55
       g.stroke()
       polygon(pts, factor, x, y)
@@ -464,7 +466,6 @@ export default function AtlasMap({
         g.lineWidth = 1
         g.stroke()
       } else {
-        g.globalAlpha = active ? 1 : 0.93
         g.fill()
       }
       g.globalAlpha = 1
@@ -478,7 +479,7 @@ export default function AtlasMap({
         0,
       )
       g.lineWidth = 1.7
-      g.strokeStyle = light ? '#201a36' : '#fff'
+      g.strokeStyle = light ? '#000000' : '#fff'
       g.setLineDash([6, 4])
       g.stroke()
       g.setLineDash([])
@@ -498,7 +499,7 @@ export default function AtlasMap({
         )
           continue
         const big = pop >= 500000 || view.z > 9
-        g.font = (big ? '700 14px' : '580 12px') + ' Roboto, sans-serif'
+        g.font = (big ? '600 14px ' : '600 12px ') + font
         const length = g.measureText(name).width + 12,
           ty = y - 10
         if (
@@ -513,10 +514,10 @@ export default function AtlasMap({
         if (used.some(([x0, y0, x1]) => x - 8 < x1 && x + length > x0 && Math.abs(ty - y0) < 36))
           continue
         used.push([x - 8, ty, x + length + 10])
-        g.strokeStyle = light ? '#fffefaed' : '#1d1730dc'
+        g.strokeStyle = light ? '#ffffffed' : '#111111dc'
         g.lineWidth = 3
         g.strokeText(name, x + 5, ty)
-        g.fillStyle = light ? '#201d29' : big ? '#f1f7ff' : '#cfdae8'
+        g.fillStyle = light ? '#000000' : big ? '#ffffff' : '#ededed'
         g.fillText(name, x + 5, ty)
         g.beginPath()
         g.arc(x, y, 2.2, 0, 2 * Math.PI)
@@ -533,7 +534,7 @@ export default function AtlasMap({
         g.moveTo(a[0], a[1])
         g.lineTo(b[0], b[1])
         g.lineWidth = 5
-        g.strokeStyle = '#191422'
+        g.strokeStyle = '#000000'
         g.stroke()
         g.setLineDash([6, 4])
         g.lineWidth = 2.5
@@ -552,15 +553,29 @@ export default function AtlasMap({
         g.fill()
         g.beginPath()
         g.arc(p[0] + dx, p[1] - 13, 10, 0, Math.PI * 2)
-        g.fillStyle = dx > 0 ? '#ffbd68' : '#c3a7ff'
+        g.fillStyle = dx > 0 ? '#ea4865' : '#ffffff'
         g.fill()
         g.textAlign = 'center'
-        g.fillStyle = '#201d29'
-        g.font = 'bold 12px sans-serif'
+        g.fillStyle = '#000000'
+        g.font = '600 12px ' + font
         g.fillText(txt, p[0] + dx, p[1] - 9)
       }
     }
-  }, [size, view, layers, labels, roads, shown, light, peak, selected, segment, metric, previous])
+  }, [
+    font,
+    size,
+    view,
+    layers,
+    labels,
+    roads,
+    shown,
+    light,
+    peak,
+    selected,
+    segment,
+    metric,
+    previous,
+  ])
   // The lens samples the already rendered surface, without reprojecting or
   // changing the H3 aggregation, the camera, or the map hit coordinates.
   useEffect(() => {
@@ -569,7 +584,7 @@ export default function AtlasMap({
     if (!magnify || !cursor || !glass || !source || !w || !h) return
     const ctx = glass.getContext('2d')!
     const r = glass.width / 2
-    ctx.fillStyle = light ? '#e7eaf5' : '#191422'
+    ctx.fillStyle = light ? '#e2e6e8' : '#000000'
     ctx.fillRect(0, 0, glass.width, glass.height)
     const span = glass.clientWidth / 2.5
     const ratio = source.width / w
@@ -587,12 +602,12 @@ export default function AtlasMap({
     ctx.beginPath()
     ctx.arc(r, r, 8, 0, 2 * Math.PI)
     ctx.lineWidth = 4
-    ctx.strokeStyle = '#201a36'
+    ctx.strokeStyle = '#000000'
     ctx.stroke()
     ctx.strokeStyle = 'white'
     ctx.lineWidth = 2
     ctx.stroke()
-  }, [cursor, magnify, w, h, shown, light, metric, labels, roads])
+  }, [font, cursor, magnify, w, h, shown, light, metric, labels, roads])
   function hit(x: number, y: number) {
     let best = Infinity,
       result

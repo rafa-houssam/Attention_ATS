@@ -15,10 +15,9 @@ button:focus-visible {
 }
 .brand {
   color: var(--ink);
-  letter-spacing: -0.025em;
 }
 .brand img {
-  box-shadow: 0 3px 8px #24193120;
+  box-shadow: 0 3px 8px #00000020;
   border-radius: 11px;
 }
 .badge {
@@ -64,21 +63,21 @@ button:focus-visible {
 }
 .stat .statText small {
   display: flex;
+  text-align: left;
   align-items: center;
   gap: 5px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 510;
-  white-space: nowrap;
+  white-space: normal;
 }
 .stat small svg {
-  color: #8d72c4;
+  color: #888888;
 }
 .stat strong {
   font:
-    670 clamp(21px, 1.56vw, 29px)/1.25 Montserrat,
+    600 clamp(21px, 1.56vw, 29px)/1.25 Montserrat,
     sans-serif;
-  letter-spacing: -0.04em;
   display: block;
 }
 .tinyVisual {
@@ -109,10 +108,10 @@ button:focus-visible {
 .summaryTag,
 .tourCaption {
   font:
-    680 11px/1.2 Montserrat,
+    600 11px/1.2 Montserrat,
     sans-serif;
   letter-spacing: 0.09em;
-  color: var(--accent);
+  color: var(--accent-strong);
   text-transform: uppercase;
 }
 .summaryModal .row {
@@ -121,7 +120,6 @@ button:focus-visible {
 .summaryModal h2,
 .tourCard h2 {
   line-height: 1.27;
-  letter-spacing: -0.022em;
 }
 .summaryModal p,
 .tourCard p,
@@ -156,8 +154,9 @@ button:focus-visible {
   pointer-events: none;
 }
 .pie b {
-  font: 650 21px Montserrat;
-  letter-spacing: -0.04em;
+  font:
+    600 21px Montserrat,
+    sans-serif;
 }
 .pie small {
   max-width: 60%;
@@ -230,7 +229,6 @@ button:focus-visible {
 }
 .rankings h2 {
   font-size: 17px;
-  letter-spacing: -0.03em;
 }
 .rankHead button,
 .chartStyle button {
@@ -244,6 +242,7 @@ button:focus-visible {
   gap: 4px;
 }
 .zoneFilters select {
+  min-width: 0;
   padding: 3px 0;
   font-size: 12.5px;
   color: var(--secondary);
@@ -306,7 +305,7 @@ button:focus-visible {
   color: var(--muted);
 }
 .rankings .empty button {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .scatter {
   position: relative;
@@ -321,6 +320,7 @@ button:focus-visible {
   cursor: crosshair;
 }
 .scatter small {
+  font-size: 11.5px;
   position: absolute;
   bottom: 0;
   width: 100%;
@@ -357,7 +357,7 @@ button:focus-visible {
 }
 .comparisonControls button,
 .back {
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: 12.5px;
 }
 .changes {
@@ -394,7 +394,7 @@ button:focus-visible {
   top: -3px;
   bottom: -3px;
   width: 1px;
-  background: #9389a8;
+  background: #888888;
 }
 .diverge i {
   position: absolute;
@@ -406,7 +406,7 @@ button:focus-visible {
 .diverge i.rise {
   left: 50%;
   right: auto;
-  background: #dc8137;
+  background: var(--ink);
 }
 .donutDetails {
   align-items: center;
@@ -462,7 +462,7 @@ button:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-weight: 570;
   margin-right: 6px;
 }
@@ -480,14 +480,14 @@ button:focus-visible {
   isolation: isolate;
 }
 .slot.hot {
-  background-color: #e3d8ff;
+  background-color: #ffdee4;
 }
 .crosshair {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 1px;
-  background: #4a29899c;
+  background: #0000009c;
   pointer-events: none;
 }
 .crosshair i {
@@ -500,7 +500,7 @@ button:focus-visible {
   border-radius: 50%;
 }
 .chartTip {
-  box-shadow: 0 6px 20px #251a4121;
+  box-shadow: 0 6px 20px #00000021;
   font-size: 12.5px;
   white-space: nowrap;
 }
@@ -515,7 +515,7 @@ button:focus-visible {
 }
 .mapTools button[aria-pressed='true'] {
   color: var(--ink);
-  background: #ceb8ff;
+  background: #ffb6c3;
 }
 .map .mapTools button[aria-pressed='true']:hover {
   color: var(--ink);
@@ -526,11 +526,11 @@ button:focus-visible {
   z-index: 1;
   pointer-events: none;
   transform: translate(-50%, -50%);
-  border: 2px solid #fbf9ff;
+  border: 2px solid #ffffff;
   border-radius: 50%;
   box-shadow:
-    0 0 0 3px #24144580,
-    0 7px 20px #24144580;
+    0 0 0 3px #00000080,
+    0 7px 20px #00000080;
 }
 .map .loupe {
   width: 158px;
@@ -543,8 +543,8 @@ button:focus-visible {
   width: 23px;
   height: 23px;
   box-shadow:
-    0 0 0 2px #1c103ac7,
-    0 0 0 6px #965bff65;
+    0 0 0 2px #000000c7,
+    0 0 0 6px #ea486565;
 }
 .map .legend {
   padding: 12px 14px;
@@ -560,7 +560,7 @@ button:focus-visible {
 }
 .legendBin[aria-pressed='true'] {
   background: #ffffff25;
-  border-color: #ceb8ff;
+  border-color: #ffb6c3;
 }
 .legendBin:hover {
   background: #ffffff16;
@@ -579,14 +579,14 @@ button:focus-visible {
   font-size: 12px;
 }
 .map.daylight {
-  background: #e7eaf5;
+  background: #e2e6e8;
   color: var(--ink);
 }
 .map.daylight :is(.mapsearch, .glass, .mapTools button, .mapNotice, .mapTip) {
   background: #fffffff7;
-  border-color: #2a20452b;
+  border-color: #0000002b;
   color: var(--ink);
-  box-shadow: 0 2px 8px #271a4214;
+  box-shadow: 0 2px 8px #00000014;
 }
 .map.daylight :is(.mapsearch input, .legendHead button.on) {
   color: var(--ink);
@@ -602,7 +602,7 @@ button:focus-visible {
 .map.daylight button:hover,
 .map.daylight a:hover,
 .map.daylight .mapTip p {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .map.daylight .legendBin:hover,
 .map.daylight .mapTools button:hover {
@@ -615,7 +615,7 @@ button:focus-visible {
 }
 .map.daylight .mapTools button[aria-pressed='true'] {
   background: var(--accent);
-  color: white;
+  color: var(--ink);
 }
 .map.daylight .source,
 .map.daylight .source div {
@@ -661,6 +661,12 @@ button:focus-visible {
   flex: 1;
   min-width: 0;
 }
+@media (min-width: 641px) and (max-width: 700px) {
+  nav button {
+    padding-inline: 5px;
+    gap: 5px;
+  }
+}
 .map .mapTop:has(.cities) .glass {
   display: none;
 }
@@ -687,10 +693,10 @@ dialog.tour::backdrop {
 }
 .spotlight {
   position: absolute;
-  border: 2px solid #ceb8ff;
+  border: 2px solid #ffb6c3;
   box-shadow:
-    0 0 0 200vmax #110d1bb0,
-    0 0 18px #a97bff2b inset;
+    0 0 0 200vmax #000000b0,
+    0 0 18px #ea48652b inset;
   border-radius: 17px;
   pointer-events: none;
   transition:
@@ -707,7 +713,7 @@ dialog.tour::backdrop {
   max-height: calc(100dvh - 24px);
   overflow: auto;
   padding: 21px 23px 19px;
-  box-shadow: 0 15px 65px #22123d42;
+  box-shadow: 0 15px 65px #00000042;
   transition:
     top 0.2s,
     left 0.2s;
@@ -753,7 +759,7 @@ dialog.tour::backdrop {
   padding: 0 15px;
 }
 .tourCard .nextStep:focus-visible {
-  outline-color: #ceb8ff;
+  outline-color: var(--ink);
 }
 @media (min-width: 901px) and (max-height: 860px) {
   .stats {
@@ -997,6 +1003,9 @@ dialog.tour::backdrop {
   .map .mapsearch {
     max-width: 139px;
   }
+  .mapsearch input {
+    font-size: 11.5px;
+  }
   .map .mapTools {
     gap: 3px;
   }
@@ -1005,7 +1014,8 @@ dialog.tour::backdrop {
     height: 30px;
   }
   .map .legend {
-    max-width: 207px;
+    max-width: min(227px, calc(100% - 85px));
+    padding-inline: 7px;
   }
   .map .legendBin {
     gap: 3px;

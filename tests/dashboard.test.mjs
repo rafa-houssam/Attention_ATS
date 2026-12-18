@@ -2,10 +2,15 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { createCanvas, Path2D } from '@napi-rs/canvas'
+import { createCanvas, GlobalFonts, Path2D } from '@napi-rs/canvas'
 import { JSDOM } from 'jsdom'
 import { createElement } from 'react'
 import { latLngToCell } from 'h3-js'
+
+GlobalFonts.registerFromPath(
+  'node_modules/@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2',
+  'Montserrat',
+)
 
 const { window } = new JSDOM('<body></body>', {
   url: 'http://127.0.0.1:8765/',
