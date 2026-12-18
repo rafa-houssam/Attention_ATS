@@ -1,0 +1,587 @@
+import { useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ChartNoAxesCombined,
+  RadioTower,
+  Map as MapIcon,
+  Route,
+  ShieldCheck,
+  ArrowLeftRight,
+  Clock3,
+  X,
+  RotateCcw,
+  Info,
+  MapPin,
+  CalendarDays,
+  LoaderCircle,
+  SlidersHorizontal,
+  BookOpen,
+  ChevronDown,
+  Activity,
+  ArrowUpRight,
+} from 'lucide-react'
+import {
+  type Atlas,
+  type Meta,
+  type Span,
+  type Stat,
+  type Segment,
+  type Mode,
+  type Cell,
+  type Camera,
+  type Outlook,
+  center,
+  params,
+  useData,
+  initView,
+  kinds,
+  DAY,
+  pct,
+  fmt,
+  duration,
+  observed,
+  chartDays,
+  range,
+  stamp,
+  date,
+} from './model'
+import { Dates, Timeline, HourContext } from './Charts'
+import { CompareSummary, Detail, FuturePanel, Rankings } from './Insights'
+import AtlasMap, { viewForSegment } from './Atlas'
+import './style.css'
+
+const choices = [
+  ['Explorer', MapIcon],
+  ['Compare', ArrowLeftRight],
+  ['Forecast', ChartNoAxesCombined],
+] as const
+const march: Span = [stamp('2024-03-01T00:00'), stamp('2024-03-29T00:00')]
+const feb: Span = [stamp('2024-02-01T00:00'), stamp('2024-02-29T00:00')]
+
+function Boot() {
+  const m = useData<Meta>('/api/meta'),
+    geo = useData<Atlas>('/atlas.json')
+  if (m.data && geo.data) return <App meta={m.data} geo={geo.data} />
+  return (
+    <div className="boot">
+      <img src="/mark.svg" width="52" />
+      <h2>Signal Atlas</h2>
+      {m.error || geo.error ? (
+        <>
+          <p>{m.error || geo.error}</p>
+          <button
+            className="btn"
+            onClick={() => {
+              m.retry()
+              geo.retry()
+            }}
+          >
+            Reconnect
+          </button>
+        </>
+      ) : (
+        <>
+          <LoaderCircle className="spin" />
+          <p>Opening the fleet archive…</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Guide({ meta, close, stat }: { meta: Meta; close: () => void; stat?: Stat }) {
+  const d = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    d.current?.showModal()
+  }, [])
+  const a = meta.audit,
+    reported = meta.days.filter(([, n]) => n > 0).length
+  return (
+    <dialog ref={d} className="guide" onClose={close}>
+      <div className="row">
+        <h2>Reading the evidence</h2>
+        <button className="close" aria-label="Close guide" onClick={close}>
+          <X size={18} />
+        </button>
+      </div>
+      <p>
+        <b>Only GSM drops below 30% generate a record.</b> Empty map areas could mean strong signal,
+        no vehicle traffic or missing logs. High counts may follow busy routes. The fleet’s total
+        traffic is unknown.
+      </p>
+      {stat && stat.n > 0 && (
+        <>
+          <h3>Current selection · map visibility</h3>
+          <p>
+            {fmt(stat.unmapped)} events lack a start position. They contribute{' '}
+            <b>{pct(stat.unmappedSeconds / stat.seconds)}</b> of selected time. A selected H3 cell
+            only contains events with a known start.
+          </p>
+        </>
+      )}
+      <h3>How to explore</h3>
+      <p>
+        Choose a ranked location or click a hexagon. The map zooms in and all totals, the timeline
+        and segment list follow the selected zone. Clear the selection to return. Drag across the
+        timeline to narrow the window. Click a day, then an hour. Select a square in Weekly rhythm
+        to compare the same hour across dates.
+      </p>
+      <p>
+        Each interval belongs to the H3 cell of its start. Hexagon size increases with log event
+        count relative to the largest returned cell. Colour shows mean duration or total time.
+        Hollow cells have fewer than 10 observations. A label is the nearest named place to a cell
+        centre and may be some distance away.
+      </p>
+      <h3>What the logs contain</h3>
+      <div className="qualityGrid">
+        {[
+          ['Source records', fmt(a.raw_rows)],
+          ['Invalid intervals excluded', fmt(a.invalid_interval)],
+          ['Valid intervals', fmt(a.events)],
+          ['Missing start GPS', fmt(a.unlocated)],
+          ['GPS flags', fmt(a.suspect)],
+          ['Crossing midnight', fmt(a.cross_midnight)],
+          ['Days with starts', fmt(reported)],
+          ['Sparse days (<500 starts)', fmt(meta.days.filter(([, n]) => n > 0 && n < 500).length)],
+        ].map(([l, n]) => (
+          <span key={l}>
+            {l}
+            <b>{n}</b>
+          </span>
+        ))}
+      </div>
+      <p>
+        October and November 2023 have no starts. Several December days contain very few records.
+        The last date includes carry-in from 30 March. Hatched days use all source starts before
+        filters.
+      </p>
+      <p>
+        Time follows the source clock with no time zone conversion. Each overlapping event counts
+        once per window. Summed hours clip at the edges and can overlap across vehicles. Weekly
+        rhythm sums hourly observations across all weeks.
+      </p>
+      <h3>Location checks</h3>
+      <p>
+        Local means endpoints within 100 m. A vehicle may have returned to the same place. Moving
+        means more than 100 m apart. A to B shows displacement only. Missing endpoints prevent
+        classification. We flag malformed coordinates, points outside the study envelope and speeds
+        above 200 km/h for displacements over 100 m. Excluded GPS flags remain available in the
+        filter.
+      </p>
+      <p>
+        Compare uses total time in A against B. Forecast shows expected new starts in the week
+        immediately following the logs and has its own fixed dates. Both rely on fleet activity.
+      </p>
+      <small>
+        Team Attention · HAICK 2026 · Made with Natural Earth and{' '}
+        <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">
+          GeoNames
+        </a>{' '}
+        (filtered Algerian places,{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+          CC BY 4.0
+        </a>
+        ).
+      </small>
+    </dialog>
+  )
+}
+
+function App({ meta, geo }: { meta: Meta; geo: Atlas }) {
+  const full: Span = [meta.start, meta.end]
+  const [mode, changeMode] = useState<Mode>('Explorer'),
+    [kind, filter] = useState('clean')
+  const [span, windowA] = useState<Span>(full),
+    [second, windowB] = useState<Span>(feb)
+  const [history, remember] = useState<Span[]>([]),
+    [view, move] = useState<Camera>(initView)
+  const [grid, setGrid] = useState<Cell[]>([]),
+    [highlight, light] = useState(''),
+    [focus, select] = useState('')
+  const [showSegments, segments] = useState(false),
+    [seg, setSeg] = useState<Segment>(),
+    [help, guide] = useState(false)
+  const proj = mode === 'Forecast',
+    compare = mode === 'Compare'
+  const q = params(span, kind, focus),
+    qb = compare ? params(second, kind, focus) : ''
+  const a = useData<Stat>(!proj ? '/api/stats?' + q : ''),
+    b = useData<Stat>(qb ? '/api/stats?' + qb : '')
+  const forecast = useData<Outlook>(proj ? '/api/forecast' : '')
+  const stat = a.data,
+    model = forecast.data,
+    v = model?.validation
+  const [lastExplorer, save] = useState({ span, kind })
+  const [returnTo, back] = useState<Camera>(initView)
+  const days = observed(span, meta),
+    total = chartDays(span)
+  const noData = days === 0,
+    unequal = compare && span[1] - span[0] !== second[1] - second[0]
+  function clear() {
+    select('')
+    segments(false)
+    setSeg(undefined)
+    light('')
+  }
+  function switchTo(next: Mode) {
+    if (next === mode) return
+    if (mode === 'Explorer') save({ span, kind })
+    if (next === 'Compare') {
+      windowA(march)
+      windowB(feb)
+      filter('clean')
+    }
+    if (next === 'Explorer') {
+      windowA(lastExplorer.span)
+      filter(lastExplorer.kind)
+    }
+    changeMode(next)
+    clear()
+    remember([])
+    move(initView)
+  }
+  function reset() {
+    clear()
+    move(initView)
+    filter('clean')
+    remember([])
+    windowA(compare ? march : full)
+    windowB(feb)
+  }
+  function drill(id: string) {
+    if (!id) {
+      clear()
+      move(returnTo)
+      return
+    }
+    if (!focus) back(view)
+    select(id)
+    setSeg(undefined)
+    segments(false)
+    light('')
+    const cam = center(id)
+    move({ ...cam, z: proj ? 8.4 : cam.z })
+  }
+  function inspect(s?: Segment) {
+    setSeg(s)
+    move((s && viewForSegment(s)) || (focus ? center(focus) : returnTo))
+  }
+  function adjust(s: Span) {
+    if (s[0] !== span[0] || s[1] !== span[1]) remember((prev) => [...prev.slice(-19), span])
+    windowA(s)
+    if (seg) inspect()
+  }
+  function example(id: string) {
+    windowA(march)
+    windowB(feb)
+    filter('clean')
+    remember([])
+    drill(id)
+  }
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        !help &&
+        !document.querySelector('dialog[open]') &&
+        !document.querySelector('.map.full')
+      ) {
+        if (seg) inspect()
+        else if (focus || showSegments) drill('')
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  })
+  const strength = stat?.n ? pct((stat.n - stat.unmapped) / stat.n) : '—'
+  const details = focus || showSegments
+  useEffect(() => {
+    if (details && window.matchMedia('(max-width: 900px)').matches) {
+      document.querySelector('aside')?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [details])
+  const error = a.error || b.error || forecast.error
+  return (
+    <>
+      <header>
+        <div className="barInner">
+          <div className="brand">
+            <img src="/mark.svg" width="35" height="35" />
+            Signal Atlas
+          </div>
+          <nav>
+            {choices.map(([l, Icon]) => (
+              <button className={mode === l ? 'active' : ''} key={l} onClick={() => switchTo(l)}>
+                <Icon size={16} />
+                {l}
+              </button>
+            ))}
+          </nav>
+          <div className="headRight">
+            <span className="badge">
+              <i />
+              GSM &lt; 30%
+            </span>
+            <button onClick={() => guide(true)} className="guideBtn">
+              <BookOpen size={16} />
+              Field guide
+            </button>
+          </div>
+        </div>
+      </header>
+      <main>
+        {!proj ? (
+          <div className="row toolbar">
+            <Dates span={span} meta={meta} prefix={compare ? 'A' : ''} update={adjust} />
+            {compare && (
+              <>
+                <button
+                  className="square"
+                  title="Swap periods"
+                  onClick={() => {
+                    windowB(span)
+                    adjust(second)
+                  }}
+                >
+                  <ArrowLeftRight size={14} />
+                </button>
+                <Dates span={second} meta={meta} prefix="B" update={windowB} />
+              </>
+            )}
+            <label className="btn kind">
+              <SlidersHorizontal size={15} />
+              <select
+                aria-label="Event filter"
+                value={kind}
+                onChange={(e) => {
+                  filter(e.target.value)
+                  if (seg) inspect()
+                }}
+              >
+                {Object.entries(kinds).map(([k, t]) => (
+                  <option key={k} value={k}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} />
+            </label>
+            <button
+              className="btn"
+              onClick={() => {
+                if (details) drill('')
+                else {
+                  back(view)
+                  segments(true)
+                }
+              }}
+            >
+              {details ? <X size={16} /> : <Route size={16} />}
+              {focus ? 'Clear zone' : showSegments ? 'Close segments' : 'Segments'}
+            </button>
+            <button className="reset" title="Reset filters" onClick={reset}>
+              <RotateCcw size={14} />
+              Reset
+            </button>
+            <div className="scope">
+              {focus ? 'Selected cell · ' : ''}
+              {days}/{total} source days{' '}
+              {compare && ' · B ' + observed(second, meta) + '/' + chartDays(second)}
+            </div>
+          </div>
+        ) : (
+          <div className="row toolbar">
+            <h2>Seven-day outlook</h2>
+            {model && (
+              <>
+                <span className="btn">
+                  <CalendarDays size={15} />
+                  {range([stamp(model.start + 'T00:00'), stamp(model.end + 'T00:00') + DAY])}
+                </span>
+                <span className="scope">
+                  Historical projection · fixed at {date(stamp(model.asOf + 'T00:00'))}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+        {error && (
+          <button
+            className="warn"
+            onClick={() => {
+              a.retry()
+              b.retry()
+              forecast.retry()
+            }}
+          >
+            {error} · Retry
+          </button>
+        )}
+        <div className="stats">
+          {(proj
+            ? [
+                [MapPin, 'Forecast zones', model && fmt(model.cells.length), 'H3 resolution 5'],
+                [
+                  ChartNoAxesCombined,
+                  'Top 10 recall',
+                  v && pct(v.top10Recall),
+                  'Across four held-out weeks',
+                ],
+                [Activity, 'Mean absolute error', v && v.mae.toFixed(2), 'Starts per cell-week'],
+                [ShieldCheck, 'Band coverage', v && pct(v.coverage), '90% prediction interval'],
+              ]
+            : ([
+                [RadioTower, 'Events', stat && fmt(stat.n), 'Overlapping intervals'],
+                [Clock3, 'Event hours', stat && fmt(stat.seconds / 3600), 'Summed low-signal time'],
+                [
+                  Activity,
+                  'Mean duration',
+                  stat && (stat.n ? duration(stat.seconds / stat.n) : '—'),
+                  'Clipped to window',
+                ],
+                [MapPin, 'Mapped', stat && strength, stat && fmt(stat.unmapped) + ' unlocated'],
+              ] as const)
+          ).map((item, i) => {
+            const Icon = item[0] as typeof MapIcon
+            return (
+              <div className="stat" key={i}>
+                <span className={'icon i' + i}>
+                  <Icon size={18} />
+                </span>
+                <div>
+                  <small>
+                    {compare ? 'A · ' : ''}
+                    {String(item[1])}
+                  </small>
+                  <strong>{(item[2] as string) || '—'}</strong>
+                </div>
+                <span className="metricHelp">{item[3] as string}</span>
+              </div>
+            )
+          })}
+        </div>
+        <div className="workspace">
+          <div className="mapWrap panel">
+            <AtlasMap
+              geo={geo}
+              mode={mode}
+              q={q}
+              qb={qb}
+              view={view}
+              move={move}
+              selected={focus}
+              select={drill}
+              highlight={highlight}
+              setGrid={setGrid}
+              forecasts={model?.cells ?? empty}
+              segment={seg}
+              reset={clear}
+            />
+            <button
+              className={'notice ' + (noData || unequal ? 'warning' : '')}
+              onClick={() => guide(true)}
+            >
+              <Info size={15} />
+              {proj
+                ? 'Predictions depend on fleet traffic. Blank areas lack recent evidence.'
+                : unequal
+                  ? 'Periods differ in length. Total hours are unadjusted.'
+                  : noData
+                    ? 'No logged starts on these dates. Only earlier events can carry through.'
+                    : seg
+                      ? 'A → B shows endpoint displacement. The route is unknown.'
+                      : 'Only signal drops are logged. Blank areas may have good signal or no fleet traffic.'}
+              <span>
+                How to read <ArrowUpRight size={13} />
+              </span>
+            </button>
+          </div>
+          <HourContext.Provider value={{ q, meta, change: adjust }}>
+            <aside className="panel" key={mode + focus + showSegments}>
+              {proj ? (
+                model && (
+                  <FuturePanel data={model} focus={focus} geo={geo} select={drill} light={light} />
+                )
+              ) : details ? (
+                <Detail
+                  geo={geo}
+                  focus={focus}
+                  a={stat}
+                  b={b.data}
+                  q={q}
+                  qb={qb}
+                  close={() => drill('')}
+                  segment={seg}
+                  inspect={inspect}
+                />
+              ) : compare ? (
+                <CompareSummary a={stat} b={b.data} example={example} />
+              ) : (
+                <Rankings geo={geo} a={stat} grid={grid} select={drill} light={light} />
+              )}
+            </aside>
+          </HourContext.Provider>
+        </div>
+        {proj ? (
+          model &&
+          v && (
+            <section className="panel validation">
+              <div>
+                <h2>Rolling backtest</h2>
+                <p>
+                  {v.n.toLocaleString()} cell-weeks ·{' '}
+                  {range([stamp(v.start + 'T00:00'), stamp(v.end + 'T00:00') + DAY])}
+                </p>
+                <small>{model.model} · four weeks of history</small>
+              </div>
+              <div className="modelBars">
+                {[
+                  ['Repeat last week', v.baselineMae],
+                  ['Model', v.mae],
+                ].map(([l, n]) => (
+                  <div key={l}>
+                    <span>{l}</span>
+                    <div>
+                      <i style={{ width: (+n / Math.max(v.mae, v.baselineMae)) * 100 + '%' }} />
+                    </div>
+                    <b>{(+n).toFixed(2)}</b>
+                  </div>
+                ))}
+                <small>Mean absolute error · lower is better</small>
+              </div>
+              <p>
+                The model ranks new low-signal starts in recently active cells. It reduced mean
+                absolute error by <b>{((1 - v.mae / v.baselineMae) * 100).toFixed(2)}%</b> versus
+                repeating last week. A change in fleet routes could alter the ranking.
+              </p>
+            </section>
+          )
+        ) : (
+          <Timeline
+            a={stat}
+            b={b.data}
+            span={span}
+            second={compare ? second : undefined}
+            meta={meta}
+            change={adjust}
+            canUndo={!!history.length}
+            undo={() => {
+              if (history.length) {
+                windowA(history.at(-1)!)
+                remember(history.slice(0, -1))
+                if (seg) inspect()
+              }
+            }}
+          />
+        )}
+        <div className="pageFoot">
+          <span>TEAM ATTENTION &nbsp; / &nbsp; HAICK 2026</span>
+          <span>GSM fleet telemetry · Source time · Algeria</span>
+        </div>
+      </main>
+      {help && <Guide meta={meta} stat={stat} close={() => guide(false)} />}
+    </>
+  )
+}
+const empty: Outlook['cells'] = []
+createRoot(document.getElementById('root')!).render(<Boot />)
