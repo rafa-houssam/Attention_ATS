@@ -26,6 +26,7 @@ import {
   DAY,
   HOUR,
   fmt,
+  totalDuration,
   iso,
   date,
   dt,
@@ -217,8 +218,8 @@ function Trend({
         <>
           <defs>
             <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-              <stop stopColor="#16b49c" stopOpacity=".32" />
-              <stop offset="1" stopColor="#16b49c" stopOpacity=".025" />
+              <stop stopColor="var(--chart-teal, #16b49c)" stopOpacity=".32" />
+              <stop offset="1" stopColor="var(--chart-teal, #16b49c)" stopOpacity=".025" />
             </linearGradient>
           </defs>
           <path d={graph.fill} fill={'url(#' + id + ')'} />
@@ -227,7 +228,7 @@ function Trend({
       <path
         d={graph.line}
         fill="none"
-        stroke={area ? '#007b6d' : '#d87827'}
+        stroke={area ? 'var(--chart-teal, #007b6d)' : 'var(--chart-orange, #d87827)'}
         strokeLinecap="round"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
@@ -261,9 +262,14 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
     step = a?.step || DAY
   const same = !!b && b.step === a?.step && b.series.length === num
   const peak = Math.max(1, ...rows.map((r) => r[idx]), ...(same ? b.series.map((r) => r[idx]) : []))
-  const peakText = (v: number) => (idx === 1 ? compact(v) : compact(v / HOUR) + 'h')
+  const peakText = (v: number) =>
+    idx === 1 ? compact(v) : v > 0 && v < HOUR ? totalDuration(v) : compact(v / HOUR) + 'h'
   const label = (t: number) => date(t, false) + (step < DAY ? ' ' + clock(t) : '')
   const missing = useMemo(() => new Map(meta.days), [meta.days])
+  const missingB = useMemo(
+    () => b && !b.series.some(([t]) => missing.get(Math.floor(t / DAY) * DAY)),
+    [b, missing],
+  )
   const period = trend && step === DAY && num >= 45 ? 7 : 1
   const line = useMemo(() => trendValues(rows, idx, missing, period), [rows, idx, missing, period])
   const lineB = useMemo(
@@ -329,9 +335,11 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
         </div>
         {second ? (
           <span className="comparisonLegend">
-            {same ? (
+            {missingB ? (
+              'B has no source starts'
+            ) : same ? (
               <>
-                <b style={{ color: '#00867c' }}>A</b> vs B · aligned by bucket
+                <b style={{ color: 'var(--chart-teal, #00867c)' }}>A</b> vs B · aligned by bucket
               </>
             ) : (
               'A only · match period lengths to overlay B'
@@ -472,12 +480,13 @@ export function Timeline({ a, b, span, second, meta, change, undo, canUndo }: Pr
             >
               <b>{label(tt[0])}</b>
               <div>
-                {fmt(tt[1])} events · {(tt[2] / 3600).toFixed(1)} h
+                {fmt(tt[1])} events · {totalDuration(tt[2])}
               </div>
               {period > 1 && line[pos] != null && <div>7-day mean · {peakText(line[pos])}</div>}
               {same && (
                 <div>
                   B · {label(b.series[pos][0])} · {peakText(b.series[pos][idx])}
+                  {!missing.get(Math.floor(b.series[pos][0] / DAY) * DAY) && ' · No source starts'}
                 </div>
               )}
               {!missing.get(Math.floor(tt[0] / DAY) * DAY) && (
@@ -588,12 +597,12 @@ export function Heat({ stat }: { stat: Stat }) {
                     ' ' +
                     h +
                     'h ' +
-                    (which === 2 ? fmt(n) + ' events' : (t / HOUR).toFixed(2) + ' event hours')
+                    (which === 2 ? fmt(n) + ' events' : totalDuration(t) + ' event time')
                   }
                   style={{
                     backgroundColor: val
-                      ? 'rgba(0,131,128,' + (0.11 + 0.89 * Math.pow(val / max, 0.68)) + ')'
-                      : '#edf1f5',
+                      ? `rgba(var(--chart-heat, 0, 131, 128), ${0.11 + 0.89 * Math.pow(val / max, 0.68)})`
+                      : 'var(--chart-empty, #edf1f5)',
                   }}
                 />
               )
@@ -615,7 +624,9 @@ export function Heat({ stat }: { stat: Stat }) {
           {weekdays[row[0]]} {String(row[1]).padStart(2, '0')}:00 ·{' '}
           {which === 2
             ? compact(row[2]) + ' active events'
-            : compact(row[3] / HOUR) + ' event hours'}
+            : row[3] < HOUR
+              ? totalDuration(row[3]) + ' event time'
+              : compact(row[3] / HOUR) + ' event hours'}
         </small>
       ) : (
         <small>No matching intervals</small>
@@ -658,7 +669,7 @@ export function Heat({ stat }: { stat: Stat }) {
                 <small>No source starts</small>
               )}
               <b>{fmt(n)}</b>
-              <span>{(seconds / HOUR).toFixed(1)} h</span>
+              <span>{totalDuration(seconds)}</span>
               <ArrowUpRight size={14} />
             </button>
           ))}

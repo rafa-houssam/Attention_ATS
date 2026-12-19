@@ -21,7 +21,9 @@ import {
   type Camera,
   type Atlas,
   type Cell,
+  type ComparisonCoverage,
   type Grid,
+  type Span,
   type Future,
   type Mode,
   type Segment,
@@ -29,14 +31,15 @@ import {
   useData,
   clamp,
   place,
-  ramp,
+  durationBin,
   fmt,
   duration,
-  palette,
-  delta,
+  compareDelta,
+  totalDuration,
   sparse,
   pct,
 } from './model'
+import { SizeLegend, durationTones, hexScale } from './MapLegend'
 
 const rad = Math.PI / 180,
   merc = (lat: number) => Math.asinh(Math.tan(lat * rad)) / rad
@@ -97,13 +100,17 @@ function paths(lines: number[][][]) {
   return Array.from(batches.values())
 }
 type Props = {
+  presenting: boolean
+  light: boolean
+  daylight: (light: boolean) => void
   pointTo: (cell: string) => void
   forecastFilter: string
   clearForecast: () => void
   geo: Atlas
   mode: Mode
   q: string
-  qb: string
+  baseline?: Span
+  coverage: ComparisonCoverage
   view: Camera
   move: (v: Camera) => void
   selected: string
@@ -115,13 +122,17 @@ type Props = {
   reset: () => void
 }
 export default function AtlasMap({
+  presenting,
+  light,
+  daylight,
   pointTo,
   forecastFilter,
   clearForecast,
   geo,
   mode,
   q,
-  qb,
+  baseline,
+  coverage,
   view,
   move,
   selected,
@@ -137,8 +148,7 @@ export default function AtlasMap({
   const [size, resize] = useState([0, 0]),
     [w, h] = size
   const [hover, point] = useState<{ x: number; y: number; c: Cell } | null>(null)
-  const [magnify, lens] = useState(false),
-    [light, daylight] = useState(true)
+  const [magnify, lens] = useState(false)
   const [band, selectBand] = useState<number | null>(null)
   const [cursor, track] = useState<{ x: number; y: number } | null>(null)
   const magnifier = useRef<HTMLCanvasElement>(null)
@@ -156,6 +166,8 @@ export default function AtlasMap({
     my = merc(view.lat)
   const proj = mode === 'Forecast',
     compare = mode === 'Compare'
+  const qb = baseline ? '&startB=' + baseline[0] + '&endB=' + baseline[1] : ''
+  const unavailable = compare && (!coverage.a || !coverage.b)
   const res = proj ? 5 : view.z < 5.85 ? 3 : view.z < 9 ? 5 : view.z < 12 ? 7 : 9
   const bounds =
     res < 7
@@ -168,7 +180,7 @@ export default function AtlasMap({
         inv(my - h / s / 2) +
         '&north=' +
         inv(my + h / s / 2)
-  const tones = light ? ['#077561', '#2052ae', '#b56600', '#ae3526'] : palette
+  const tones = durationTones(light)
   const differences = light ? ['#275fae', '#788b94', '#bf5008', '#7048ac'] : colors
   const query = '&res=' + res + bounds
   const [area, lookup] = useState(query)
@@ -185,7 +197,7 @@ export default function AtlasMap({
   useEffect(() => {
     selectBand(null)
     showThin(true)
-  }, [mode, selected])
+  }, [mode, selected, unavailable])
   useEffect(() => {
     pointTo(hover?.c[0] ?? '')
   }, [hover?.c[0], pointTo])
@@ -193,22 +205,20 @@ export default function AtlasMap({
     const t = setTimeout(() => lookup(query), 120)
     return () => clearTimeout(t)
   }, [query])
-  const map = useData<Grid>(!proj && w && h ? '/api/map?' + q + area : '')
-  const old = useData<Grid>(compare && w && h ? '/api/map?' + qb + area : '')
+  const map = useData<Grid>(!proj && w && h ? '/api/map?' + q + qb + area : '')
   // When the viewport changes within the same selection, keep the old grid
   // visible during the fetch. Never reuse cells across time or event filters.
   const scope = mode + q + qb
-  const lastGrid = useRef<{ scope: string; a?: Grid; b?: Grid }>({ scope: '' })
-  const waiting = map.loading || old.loading
-  // Replace both periods together, even when one request finishes much earlier.
-  const complete = !!map.data && (!compare || !!old.data)
-  const cached = waiting && lastGrid.current.scope === scope ? lastGrid.current : undefined
-  const currentGrid = complete ? map.data : cached?.a
-  const baselineGrid = complete ? old.data : cached?.b
+  const lastGrid = useRef<{ scope: string; data?: Grid }>({ scope: '' })
+  const waiting = map.loading
+  const currentGrid =
+    map.data ?? (waiting && lastGrid.current.scope === scope ? lastGrid.current.data : undefined)
+  const actualRes = currentGrid?.resolution ?? res
+  const baselineGrid = currentGrid?.baseline
   useEffect(() => {
-    if (complete) lastGrid.current = { scope, a: map.data, b: old.data }
-  }, [complete, map.data, old.data, scope])
-  const previous = useMemo(() => new Map(baselineGrid?.cells.map((c) => [c[0], c])), [baselineGrid])
+    if (map.data) lastGrid.current = { scope, data: map.data }
+  }, [map.data, scope])
+  const previous = useMemo(() => new Map(baselineGrid?.map((c) => [c[0], c])), [baselineGrid])
   const future = useMemo(() => new Map(forecasts.map((f) => [f.cell, f])), [forecasts])
   const records = useMemo(() => {
     if (proj)
@@ -219,7 +229,7 @@ export default function AtlasMap({
     if (!baselineGrid) return rows
     const ids = new Set(rows.map((c) => c[0]))
     return rows.concat(
-      baselineGrid.cells.filter((c) => !ids.has(c[0])).map((c): Cell => [c[0], 0, 0, 0, 0]),
+      baselineGrid.filter((c) => !ids.has(c[0])).map((c): Cell => [c[0], 0, 0, 0, 0]),
     )
   }, [proj, forecasts, forecastFilter, currentGrid, baselineGrid])
   const cells = useMemo(
@@ -231,12 +241,13 @@ export default function AtlasMap({
     [records],
   )
   const bucket = (c: Cell) => {
+    if (unavailable) return 3
     if (proj || compare) {
       const base = proj ? future.get(c[0])?.last : previous.get(c[0])?.[2]
       return colors.indexOf(diffColor(c[proj ? 1 : 2], base || 0))
     }
     return metric === 'Mean'
-      ? palette.indexOf(ramp(c[2] / c[1]))
+      ? durationBin(c[2] / c[1])
       : c[2] < 3600
         ? 0
         : c[2] < 86400
@@ -245,14 +256,10 @@ export default function AtlasMap({
             ? 2
             : 3
   }
+  const isSparse = (c: Cell) => sparse(c, compare ? (previous.get(c[0])?.[1] ?? 0) : undefined)
   const shown = useMemo(
-    () =>
-      cells.filter(
-        ({ c }) =>
-          (thin || Math.max(c[1], previous.get(c[0])?.[1] ?? 0) >= 10) &&
-          (band === null || bucket(c) === band),
-      ),
-    [cells, previous, thin, metric, band, proj, compare, future],
+    () => cells.filter(({ c }) => (thin || !isSparse(c)) && (band === null || bucket(c) === band)),
+    [cells, previous, thin, metric, band, proj, compare, future, unavailable],
   )
   const visible = useMemo(
     () =>
@@ -408,7 +415,7 @@ export default function AtlasMap({
     if (labels && view.z < 8) {
       g.textAlign = 'center'
       g.fillStyle = light ? '#536774a8' : '#b9cde6a1'
-      g.font = '600 11px Montserrat, sans-serif'
+      g.font = presenting ? '650 14px Montserrat, sans-serif' : '600 11px Montserrat, sans-serif'
       for (const [txt, a, b] of [
         ['A L G E R I A', 2.5, 31.87],
         ['T U N I S I A', 9.65, 34.1],
@@ -425,7 +432,7 @@ export default function AtlasMap({
           y >= 16 &&
           y < h - 9 &&
           !(x - half < 280 && y < 58) &&
-          !(x - half < 250 && y > h - 128) &&
+          !(x - half < (proj ? 250 : 280) && y > h - (actualRes < res ? 150 : 128)) &&
           !(x + half > w - 60 && y < 286)
         )
           g.fillText(txt, x, y)
@@ -445,9 +452,8 @@ export default function AtlasMap({
       const [x, y] = xy(lon, lat)
       const r = Math.hypot(pts[0][0] - lon, pts[0][1] - merc(lat)) * s
       if (x < -r || y < -r || x > w + r || y > h + r) continue
-      const n = Math.max(c[1], previous.get(c[0])?.[1] ?? 0),
-        amount = Math.log1p(n) / Math.log1p(peak)
-      const factor = 0.29 + 0.63 * amount
+      const n = Math.max(c[1], previous.get(c[0])?.[1] ?? 0)
+      const factor = hexScale(n, peak)
       const active = selected === c[0]
       polygon(pts, 0.99, x, y)
       g.strokeStyle = active ? (light ? '#113943' : '#fff') : light ? '#46647826' : '#adcdd729'
@@ -455,8 +461,8 @@ export default function AtlasMap({
       g.stroke()
       polygon(pts, factor, x, y)
       g.fillStyle = color(c)
-      if (n < 10) {
-        g.globalAlpha = 0.6
+      if (isSparse(c)) {
+        g.globalAlpha = proj ? 0.6 : 0.85
         g.strokeStyle = g.fillStyle
         g.lineWidth = 1
         g.stroke()
@@ -495,23 +501,27 @@ export default function AtlasMap({
         )
           continue
         const big = pop >= 500000 || view.z > 9
-        g.font = (big ? '700 14px' : '580 12px') + ' Roboto, sans-serif'
+        const font = presenting ? (big ? '750 18px' : '650 15px') : big ? '700 14px' : '580 12px'
+        g.font = font + ' Roboto, sans-serif'
         const length = g.measureText(name).width + 12,
           ty = y - 10
         if (
           x + length > w - 8 ||
           ty < 15 ||
           ty > h - 10 ||
-          (ty < 60 && x < 310) ||
-          (x > w - 115 && ty < 290) ||
-          (x < 244 && ty > h - 124)
+          (ty < (presenting ? 74 : 60) && x < (presenting ? 360 : 310)) ||
+          (presenting ? x + length > w - 58 && ty < 345 : x > w - 115 && ty < 290) ||
+          (presenting && x + length > w - 176 && ty > h - 60) ||
+          (presenting
+            ? x < 380 && ty > h - 156
+            : x < (proj ? 244 : 280) && ty > h - (actualRes < res ? 150 : 124))
         )
           continue
         if (used.some(([x0, y0, x1]) => x - 8 < x1 && x + length > x0 && Math.abs(ty - y0) < 36))
           continue
         used.push([x - 8, ty, x + length + 10])
         g.strokeStyle = light ? '#fffefaed' : '#112238dc'
-        g.lineWidth = 3
+        g.lineWidth = presenting ? 4 : 3
         g.strokeText(name, x + 5, ty)
         g.fillStyle = light ? '#213c47' : big ? '#f1f7ff' : '#cfdae8'
         g.fillText(name, x + 5, ty)
@@ -553,11 +563,28 @@ export default function AtlasMap({
         g.fill()
         g.textAlign = 'center'
         g.fillStyle = '#092039'
-        g.font = 'bold 12px sans-serif'
+        g.font = presenting ? 'bold 16px sans-serif' : 'bold 12px sans-serif'
         g.fillText(txt, p[0] + dx, p[1] - 9)
       }
     }
-  }, [size, view, layers, labels, roads, shown, light, peak, selected, segment, metric, previous])
+  }, [
+    size,
+    presenting,
+    view,
+    layers,
+    labels,
+    roads,
+    shown,
+    light,
+    peak,
+    selected,
+    segment,
+    metric,
+    previous,
+    unavailable,
+    actualRes,
+    res,
+  ])
   // The lens samples the already rendered surface, without reprojecting or
   // changing the H3 aggregation, the camera, or the map hit coordinates.
   useEffect(() => {
@@ -589,7 +616,7 @@ export default function AtlasMap({
     ctx.strokeStyle = 'white'
     ctx.lineWidth = 2
     ctx.stroke()
-  }, [cursor, magnify, w, h, shown, light, metric, labels, roads])
+  }, [cursor, magnify, w, h, shown, light, metric, labels, roads, presenting])
   function hit(x: number, y: number) {
     let best = Infinity,
       result
@@ -617,7 +644,7 @@ export default function AtlasMap({
     [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
       .filter((x) => x <= km * 86)
       .at(-1) || 0.01
-  const loading = map.loading || old.loading || (!proj && area !== query)
+  const loading = waiting || (!proj && area !== query)
   const id = text.trim().toLowerCase()
   const validCell =
     /^[0-9a-f]{15}$/.test(id) &&
@@ -802,7 +829,7 @@ export default function AtlasMap({
         </button>
         {menu && (
           <div className="popup layerMenu">
-            <b>Map layers · H3 resolution {res}</b>
+            <b>Map layers · H3 resolution {actualRes}</b>
             {(
               [
                 [labels, names, 'Place labels'],
@@ -816,8 +843,10 @@ export default function AtlasMap({
               </label>
             ))}
             <small>
-              H3 resolution adapts to zoom. Place labels use the closest gazetteer entry to the cell
-              centre.
+              {actualRes < res
+                ? 'Dense area. Zoom in to see finer cells.'
+                : 'H3 resolution adapts to zoom.'}{' '}
+              Place labels use the closest gazetteer entry to the cell centre.
             </small>
           </div>
         )}
@@ -906,30 +935,46 @@ export default function AtlasMap({
           )}
         </div>
         <div className="key">
-          {(proj || compare
-            ? ['−10%↓', '±10%', '+10%↑', 'No base']
-            : metric === 'Mean'
-              ? ['<2m', '2–4m', '4–7m', '7m+']
-              : ['<1h', '1–24h', '1–10d', '10d+']
-          ).map((k, i) => (
-            <button
-              key={k}
-              className="legendBin"
-              aria-pressed={band === i}
-              title={band === i ? 'Clear map colour filter' : 'Isolate this colour on the map'}
-              onClick={() => selectBand(band === i ? null : i)}
-            >
-              <i style={{ background: (proj || compare ? differences : tones)[i] }} />
-              {k}
-            </button>
-          ))}
+          {unavailable ? (
+            <span className="noComparison">
+              <i style={{ background: differences[3] }} />{' '}
+              {!coverage.a ? 'No reporting in A' : 'No baseline in B'} · No change estimate
+            </span>
+          ) : (
+            (proj || compare
+              ? ['−10%↓', '±10%', '+10%↑', proj ? 'No base' : 'No B events']
+              : metric === 'Mean'
+                ? ['<2m', '2–4m', '4–7m', '7m+']
+                : ['<1h', '1–24h', '1–10d', '10d+']
+            ).map((k, i) => (
+              <button
+                key={k}
+                className="legendBin"
+                aria-pressed={band === i}
+                title={band === i ? 'Clear map colour filter' : 'Isolate this colour on the map'}
+                onClick={() => selectBand(band === i ? null : i)}
+              >
+                <i style={{ background: (proj || compare ? differences : tones)[i] }} />
+                {k}
+              </button>
+            ))
+          )}
         </div>
-        <div className="legendFoot">
-          <span className="scaleDots">
-            ⬢ <b>⬢</b>
-          </span>
-          {proj ? 'Starts' : compare ? 'Max events' : 'Events'} · log size <i /> &lt;10
-        </div>
+        {proj ? (
+          <div className="legendFoot">
+            <span className="scaleDots">
+              ⬢ <b>⬢</b>
+            </span>
+            Starts · log size <i /> &lt;10
+          </div>
+        ) : (
+          <SizeLegend peak={peak} compare={compare} />
+        )}
+        {!loading && actualRes < res && (
+          <div className="gridScale" role="status">
+            H3 r{actualRes} · Zoom in for finer cells
+          </div>
+        )}
       </div>
       {(band != null || !thin) && (
         <button
@@ -951,36 +996,28 @@ export default function AtlasMap({
           GeoNames
         </a>
       </div>
-      {map.error || old.error ? (
-        <button
-          className="mapNotice"
-          onClick={() => {
-            map.retry()
-            old.retry()
-          }}
-        >
+      {map.error ? (
+        <button className="mapNotice" onClick={map.retry}>
           Map unavailable · Retry
         </button>
       ) : !loading && !visible.length && !segment ? (
         <div className="mapNotice">No {thin ? '' : 'dense '}cells in view · Coverage unknown</div>
-      ) : (
-        (map.data?.truncated || old.data?.truncated) && (
-          <div className="mapNotice">Top 5,000 cells by time · Zoom in</div>
-        )
-      )}
+      ) : null}
       {hover && at && tip && !loading && (
         <div
           className="mapTip"
           style={{
             left: clamp(
-              hover.x > w / 2 ? hover.x - (magnify ? 319 : 239) : hover.x + (magnify ? 92 : 16),
+              hover.x > w / 2
+                ? hover.x - (presenting ? 303 : 239) - (magnify ? 80 : 0)
+                : hover.x + (magnify ? 92 : 16),
               8,
-              w - 236,
+              w - (presenting ? 300 : 236),
             ),
             top: clamp(
               hover.y + (magnify && w < 660 ? (hover.y > h / 2 ? -245 : 90) : 12),
               8,
-              h - 170,
+              h - (presenting ? (compare ? 246 : 198) : compare ? 211 : 170),
             ),
           }}
         >
@@ -993,7 +1030,8 @@ export default function AtlasMap({
           ) : (
             <>
               <p>
-                {fmt(at[1])} events · {fmt(at[2] / 3600)} h
+                {compare && 'A · '}
+                {fmt(at[1])} events · {totalDuration(at[2])}
               </p>
               {at[1] > 0 && (
                 <div>
@@ -1001,15 +1039,24 @@ export default function AtlasMap({
                 </div>
               )}
               {compare && (
-                <div>
-                  B · {fmt((prior?.[2] || 0) / 3600)} h · {delta(at[2], prior?.[2] || 0)}
-                </div>
+                <>
+                  <div>
+                    B · {fmt(prior?.[1] ?? 0)} events · {totalDuration(prior?.[2] ?? 0)}
+                  </div>
+                  <div>{compareDelta(at[2], prior?.[2] ?? 0, coverage)}</div>
+                </>
               )}
               {at[4] > 0 && <div>{pct(at[4] / at[1])} GPS flags</div>}
             </>
           )}
           <small>
-            {sparse(at) ? 'Sparse evidence' : 'Click to inspect'} · H3 r{getResolution(at[0])}
+            {isSparse(at)
+              ? compare
+                ? 'Sparse in ' +
+                  [at[1] < 10 && 'A', (prior?.[1] ?? 0) < 10 && 'B'].filter(Boolean).join(' and ')
+                : 'Sparse evidence'
+              : 'Click to inspect'}{' '}
+            · H3 r{getResolution(at[0])}
           </small>
         </div>
       )}

@@ -151,10 +151,12 @@ def test_series_and_heat_match_direct_interval_intersections(client, left, right
     assert sum(row[-1] for row in data["heat"]) == data["seconds"]
 
 
-def test_map_complete_edge_cells_and_segment_focus(client, monkeypatch):
+def test_map_complete_edge_cells_and_segment_focus(client):
     p = {"start": TUE - 300, "end": TUE + 300, "kind": "all"}
     result = client.get("/map", params=p).json()
-    assert result == {"cells": [[A, 3, 1160, 2, 0], [B, 1, 120, 1, 1]], "truncated": False}
+    assert result == {
+        "cells": [[A, 3, 1160, 2, 0], [B, 1, 120, 1, 1]], "resolution": 5, "truncated": False,
+    }
     # Location 3.01 lies beyond the view, yet belongs to a visible cell.
     bbox = {"west": 2.999, "east": 3.001, "south": 36.699, "north": 36.701}
     visible = client.get("/map", params={**p, **bbox}).json()
@@ -166,9 +168,78 @@ def test_map_complete_edge_cells_and_segment_focus(client, monkeypatch):
     rows = client.get("/segments", params={**focus, "order": "recent"}).json()["rows"]
     assert [r["id"] for r in rows] == [5, 1, 2]
     assert rows[0]["dur"] == 2 * D + H + 80  # full interval, not clipped
+    assert rows[0]["selectedSeconds"] == 260
+
+
+def test_map_coarsest_grid_retains_every_cell_even_over_budget(client, monkeypatch):
     monkeypatch.setattr(api, "MAP_LIMIT", 1)
-    api._cells.cache_clear()
-    assert client.get("/map", params=p).json() == {"cells": [[A, 3, 1160, 2, 0]], "truncated": True}
+    p = {"start": TUE - 300, "end": TUE + 300, "kind": "all"}
+    a3, b3 = (format(h3.latlng_to_cell(36.7, x, 3), "x") for x in (3, 5))
+    expected = [[a3, 3, 1160, 2, 0], [b3, 1, 120, 1, 1]]
+    result = client.get("/map", params=p).json()
+    assert result == {"cells": expected, "resolution": 3, "truncated": False}
+    paired = client.get("/map", params={**p, "startB": TUE, "endB": TUE + 60}).json()
+    assert paired == {**result, "baseline": [[a3, 2, 80, 1, 0], [b3, 1, 60, 0, 1]]}
+
+
+def test_map_coarsens_on_union_and_keeps_complete_viewport_edges(client, monkeypatch):
+    monkeypatch.setattr(api, "MAP_LIMIT", 1)
+    # The periods each fit at r9, but their two distinct cells only fit together at r7.
+    # A start at 3.01 lies outside this box in a cell intersecting its eastern edge.
+    p = {"start": TUE, "end": TUE + 300, "res": 9, "west": 2.999, "east": 3.0099,
+         "south": 36.699, "north": 36.701}
+    same = client.get("/map", params={**p, "startB": TUE, "endB": TUE + 300}).json()
+    assert same["resolution"] == 9 and same["cells"] == same["baseline"]
+    past = {"startB": TUE - H, "endB": TUE - 600}
+    key = format(h3.latlng_to_cell(36.7, 3, 7), "x")
+    result = client.get("/map", params={**p, **past}).json()
+    assert result == {
+        "cells": [[key, 2, 560, 1, 0]], "baseline": [[key, 1, 3000, 1, 0]],
+        "resolution": 7, "truncated": False,
+    }
+    # When B alone is too large, both periods must still use the same grid.
+    both = {"startB": TUE - 300, "endB": TUE + 300}
+    paired = client.get("/map", params={**p, **both}).json()
+    assert paired == {**result, "baseline": [[key, 3, 1160, 2, 0]]}
+    single = client.get("/map", params={**p, "start": TUE - 300}).json()
+    assert single == {"cells": paired["baseline"], "resolution": 7, "truncated": False}
+
+
+@pytest.mark.parametrize("filters", [{"kind": "all"}, {"kind": "all", "focus": A},
+                                     {"kind": "moving"}, {"kind": "suspect", "focus": B}])
+def test_paired_map_reuses_single_period_queries_with_same_filters(client, filters):
+    a = {"start": TUE - 300, "end": TUE + 300, **filters}
+    b = {"start": TUE - 60, "end": TUE + 60, **filters}
+    current = client.get("/map", params=a).json()
+    prior = client.get("/map", params=b).json()
+    paired = client.get("/map", params={**a, "startB": b["start"], "endB": b["end"]}).json()
+    assert paired == {**current, "baseline": prior["cells"]}
+    assert api._cells.cache_info().hits == 2
+    empty = client.get("/map", params={**a, "startB": TUE + 4 * D, "endB": TUE + 5 * D}).json()
+    assert empty == {**current, "baseline": []}
+
+
+def test_segment_contribution_matches_clipped_profile(client):
+    p = {"start": TUE - 300, "end": TUE + 300, "focus": A}
+    rows = client.get("/segments", params={**p, "order": "contribution"}).json()["rows"]
+    assert [(r["id"], r["selectedSeconds"]) for r in rows] == [(1, 600), (2, 300), (5, 260)]
+    profile = client.get("/profile", params=p).json()
+    assert rows[0]["selectedSeconds"] == profile["longest"]
+    assert client.get("/segments", params={**p, "order": "invalid"}).status_code == 422
+
+
+def test_segment_ties_break_by_full_duration_then_start_then_id(client):
+    # Two later copies of row 2 tie for first ahead of row 2 and shorter row 1.
+    api._connect().execute("""
+        INSERT INTO events
+        SELECT events.* REPLACE (i AS id, ts + 30 AS ts, te + 30 AS te)
+        FROM events CROSS JOIN range(7, 9) t(i) WHERE id = 2
+    """)
+    p = {"start": TUE - 60, "end": TUE, "focus": A}
+    rows = client.get("/segments", params={**p, "order": "contribution"}).json()["rows"]
+    assert [r["id"] for r in rows] == [7, 8, 2, 1]
+    assert all(r["selectedSeconds"] == 60 for r in rows)
+    assert client.get("/profile", params=p).json()["longest"] == rows[0]["selectedSeconds"]
 
 
 def test_concurrent_queries_keep_distinct_filters(client):
@@ -193,7 +264,8 @@ def test_profile_requires_focus_and_clips_long_intervals(client):
     }
     p.update(focus=A, end=TUE + D + 40, kind="local")
     assert client.get("/profile", params=p).json() == {
-        "median": (300 + D) / 2, "p90": D, "longest": D, "longCount": 1, "longSeconds": D,
+        "median": (300 + D) / 2, "p90": D, "longest": D,
+        "longCount": 1, "longSeconds": D,
     }
     p.update(end=TUE + D + 39)
     result = client.get("/profile", params=p).json()
@@ -204,6 +276,9 @@ def test_profile_requires_focus_and_clips_long_intervals(client):
 @pytest.mark.parametrize("bad", [
     {"end": MON}, {"start": -1}, {"kind": "bogus"}, {"focus": "000000000000000"},
     {"focus": "invalid"}, {"res": 7}, {"res": 4}, {"west": 2.4},
+    {"startB": MON}, {"endB": TUE}, {"startB": -1, "endB": TUE},
+    {"startB": MON, "endB": MON}, {"startB": TUE, "endB": MON},
+    {"startB": MON, "endB": MON + 5 * 366 * D + 1}, {"startB": 2**34, "endB": 2**34 + 1},
 ])
 def test_invalid_map_requests(client, bad):
     assert client.get("/map", params={"start": MON, "end": TUE, **bad}).status_code == 422

@@ -1,5 +1,6 @@
 """Read-only interval and map analytics for the fleet dashboard."""
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
 from math import cos, radians
@@ -83,14 +84,18 @@ class Window:
         return " AND ".join(clauses), args
 
 
+def _validate_period(start: int, end: int):
+    if not 0 < end - start <= 5 * 366 * DAY:
+        raise HTTPException(422, "Select a positive time window of at most five years.")
+
+
 def _window(
     start: Annotated[int, Query(ge=0, le=2**34)],
     end: Annotated[int, Query(gt=0, le=2**34)],
     kind: Kind = "clean",
     focus: Annotated[str | None, Query(pattern="^[0-9a-fA-F]{15}$")] = None,
 ):
-    if not 0 < end - start <= 5 * 366 * DAY:
-        raise HTTPException(422, "Select a positive time window of at most five years.")
+    _validate_period(start, end)
     cell = int(focus, 16) if focus else None
     if cell is not None and (not h3.is_valid_cell(cell) or h3.get_resolution(cell) not in RESOLUTIONS):
         raise HTTPException(422, "Select an H3 cell at resolution 3, 5, 7 or 9.")
@@ -205,6 +210,16 @@ def _statistics(window):
     return Statistics(summary, tuple(orjson.dumps({"series": slot}) for slot in rhythms))
 
 
+# Keep the interval removed by "Hours excl. top 1" identical to the first
+# contribution-ranked segment, including ties across a window boundary.
+_SELECTED_SECONDS = "least(te, $stop) - greatest(ts, $start)"
+_SEGMENT_ORDER = {
+    "contribution": "selectedSeconds DESC, dur DESC, ts DESC, id",
+    "longest": "dur DESC, ts DESC, id",
+    "recent": "ts DESC, id",
+}
+
+
 @app.get("/profile")
 def profile(window: Selection):
     if window.focus is None:
@@ -218,11 +233,12 @@ def _profile(window):
     with _cursor() as con:
         median, p90, longest, count, seconds = con.execute(f"""
             WITH clipped AS (
-                SELECT least(te, $stop) - greatest(ts, $start) AS elapsed
+                SELECT {_SELECTED_SECONDS} AS selectedSeconds
                 FROM events WHERE {where}
             )
-            SELECT median(elapsed), quantile_disc(elapsed, .90), max(elapsed),
-                   countif(elapsed >= 86400), sum(elapsed) FILTER (WHERE elapsed >= 86400)
+            SELECT median(selectedSeconds), quantile_disc(selectedSeconds, .90), max(selectedSeconds),
+                   countif(selectedSeconds >= 86400),
+                   sum(selectedSeconds) FILTER (WHERE selectedSeconds >= 86400)
             FROM clipped
         """, args).fetchone()
     return orjson.dumps({
@@ -231,10 +247,17 @@ def _profile(window):
     })
 
 
+# Keep both period reads concurrent, as they were in separate HTTP requests.
+# Cursors share the database's existing five-thread limit.
+_baseline_reads = ThreadPoolExecutor(max_workers=2)
+
+
 @app.get("/map")
 def map_cells(
     window: Selection, res: int = 5, west: float | None = None,
     south: float | None = None, east: float | None = None, north: float | None = None,
+    start_b: Annotated[int | None, Query(alias="startB", ge=0, le=2**34)] = None,
+    end_b: Annotated[int | None, Query(alias="endB", gt=0, le=2**34)] = None,
 ):
     if res not in RESOLUTIONS:
         raise HTTPException(422, "Resolution must be 3, 5, 7 or 9.")
@@ -243,7 +266,29 @@ def map_cells(
         bbox = None
     elif None in bbox or not (-90 <= south < north <= 90 and -540 <= west < east <= 540):
         raise HTTPException(422, "Provide west, south, east, north for a valid map window.")
-    return _json(_cells(window, res, bbox))
+    baseline = None
+    if start_b is not None or end_b is not None:
+        if start_b is None or end_b is None:
+            raise HTTPException(422, "Provide both startB and endB for a comparison.")
+        _validate_period(start_b, end_b)
+        baseline = Window(start_b, end_b, window.kind, window.focus)
+
+    # Use a common grid even when only the union exceeds the display budget.
+    # Re-query the indexed starts at each step: H3 parent boundaries can differ.
+    for level in reversed(RESOLUTIONS[:RESOLUTIONS.index(res) + 1]):
+        other = (_baseline_reads.submit(_cells, baseline, level, bbox)
+                 if baseline is not None and baseline != window else None)
+        cells = _cells(window, level, bbox)
+        prior = other.result() if other is not None else cells
+        if cells is None or prior is None:
+            continue
+        payload = {"cells": cells, "resolution": level, "truncated": False}
+        if baseline is not None:
+            if level > RESOLUTIONS[0] and len(cells) + len(prior) > MAP_LIMIT:
+                if len({row[0] for grid in (cells, prior) for row in grid}) > MAP_LIMIT:
+                    continue
+            payload["baseline"] = prior
+        return _json(orjson.dumps(payload))
 
 
 @lru_cache(maxsize=32768)
@@ -254,6 +299,7 @@ def _bounds(cell):
 
 @lru_cache(maxsize=64)
 def _cells(window, res, bbox):
+    """Cache a complete visible grid per period, or None to request coarser cells."""
     where, args = window.condition()
     if bbox is not None:
         # Include a generous margin so panning does not split the observations
@@ -268,9 +314,9 @@ def _cells(window, res, bbox):
     with _cursor() as con:
         result = con.execute(f"""
             SELECT cell{res} AS cell, count(*) AS n,
-                   sum(least(te, $stop) - greatest(ts, $start)) AS seconds,
+                   sum({_SELECTED_SECONDS})::BIGINT AS seconds,
                    count(DISTINCT ts // 86400) FILTER (WHERE ts >= $start),
-                   sum(kind='suspect')
+                   count(*) FILTER (WHERE kind='suspect')
             FROM events WHERE {where} AND cell{res} IS NOT NULL
             GROUP BY 1 ORDER BY seconds DESC, n DESC, cell
         """, args)
@@ -280,26 +326,28 @@ def _cells(window, res, bbox):
                     x0, y0, x1, y1 = _bounds(cell)
                     if x0 > east or x1 < west or y0 > north or y1 < south:
                         continue
-                if len(cells) == MAP_LIMIT:
-                    return orjson.dumps({"cells": cells, "truncated": True})
+                # The coarsest index always returns every visible cell, even if
+                # an unusual dataset exceeds the soft display limit there.
+                if res > RESOLUTIONS[0] and len(cells) == MAP_LIMIT:
+                    return None
                 cells.append((format(cell, "x"), n, seconds, days, suspect))
-    return orjson.dumps({"cells": cells, "truncated": False})
+    return cells
 
 
 @app.get("/segments")
-def segments(window: Selection, order: Literal["longest", "recent"] = "longest"):
+def segments(window: Selection, order: Literal["longest", "recent", "contribution"] = "longest"):
     return _json(_segments(window, order))
 
 
 @lru_cache(maxsize=64)
 def _segments(window, order):
     where, args = window.condition()
-    ordering = "dur DESC, ts DESC, id" if order == "longest" else "ts DESC, id"
     with _cursor() as con:
         result = con.execute(f"""
-            SELECT id, ts, te, dur, lon, lat, elon, elat, meters, kind
+            SELECT id, ts, te, dur, lon, lat, elon, elat, meters, kind,
+                   {_SELECTED_SECONDS} AS selectedSeconds
             FROM events WHERE {where}
-            ORDER BY {ordering} LIMIT 100
+            ORDER BY {_SEGMENT_ORDER[order]} LIMIT 100
         """, args)
         fields = [c[0] for c in result.description]
         rows = [dict(zip(fields, row)) for row in result.fetchall()]

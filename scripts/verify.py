@@ -1,4 +1,6 @@
 """Reconcile the built client and the complete private HAICK release locally."""
+from datetime import datetime, timezone
+from math import asinh, atan, degrees, radians, sinh, tan
 from pathlib import Path
 import sys
 from fastapi.testclient import TestClient
@@ -6,6 +8,39 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from server import app  # noqa: E402
+
+
+def stamp(iso):
+    return int(datetime.fromisoformat(iso).replace(tzinfo=timezone.utc).timestamp())
+
+
+def verify_comparison(client):
+    march = dict(start=stamp("2024-03-01"), end=stamp("2024-03-29"))
+    feb = dict(start=stamp("2024-02-01"), end=stamp("2024-02-29"))
+    periods = dict(**march, startB=feb["start"], endB=feb["end"])
+    # Birkhadem in full screen. Both periods must use the same complete cells.
+    lon, lat = 3.05002, 36.71499
+    y = degrees(asinh(tan(radians(lat))))
+    for zoom, expected in [(12, 7), (13, 9)]:
+        scale = 256 * 2**zoom / 360
+        bounds = dict(west=lon-960/scale, east=lon+960/scale,
+                      south=degrees(atan(sinh(radians(y-540/scale)))),
+                      north=degrees(atan(sinh(radians(y+540/scale)))))
+        grid = client.get("/api/map", params=dict(**periods, **bounds, res=9)).json()
+        assert grid["resolution"] == expected and not grid["truncated"]
+        ids = {r[0] for key in ("cells", "baseline") for r in grid[key]}
+        assert 0 < len(ids) <= 5000
+        for key, window in (("cells", march), ("baseline", feb)):
+            single = client.get("/api/map", params=dict(**window, **bounds, res=expected)).json()
+            assert grid[key] == single["cells"]
+
+    hour = dict(start=stamp("2024-03-27T22:00"), end=stamp("2024-03-27T23:00"),
+                focus="85382987fffffff")
+    profile = client.get("/api/profile", params=hour).json()
+    for order, seconds in (("contribution", 1596), ("longest", 14)):
+        top = client.get("/api/segments", params=dict(**hour, order=order)).json()["rows"][0]
+        assert top["selectedSeconds"] == seconds
+    assert profile["longest"] == 1596
 
 
 def verify(client):
@@ -28,11 +63,12 @@ def verify(client):
         assert sum(r[2] for r in cells["cells"]) + stat["unmappedSeconds"] == stat["seconds"]
     hours = client.get("/api/rhythm", params=dict(window, weekday=1, hour=11)).json()["series"]
     assert sum(r[1] for r in hours) == stat["heat"][35][2]
+    verify_comparison(client)
     projection = client.get("/api/forecast").json()
     assert projection["validation"]["n"] == 6335
     assert len(projection["cells"]) == 1537
     assert all(r["lo"] <= round(r["pred"]) <= r["hi"] for r in projection["cells"])
-    print("Verified web assets, local-only file paths, both map scales, interval hours and forecasts.")
+    print("Verified assets, local-only paths, map scales, paired zoom, intervals, segments and forecasts.")
 
 
 if __name__ == "__main__":

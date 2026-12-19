@@ -5,24 +5,35 @@ import {
   fmt,
   pct,
   duration,
+  totalDuration,
   weekdays,
   HOUR,
   date,
   clock,
   type Stat,
+  type ComparisonCoverage,
   type Span,
   type Outlook,
   type Meta,
   DAY,
 } from './model'
 
+const teal = 'var(--chart-teal, #008b78)'
+const blue = 'var(--chart-blue, #527eca)'
+const track = 'var(--chart-track, #e2e9ed)'
+
 export type Slice = { name: string; value: number; color: string; key: string }
 export const pieces = (s: Stat): Slice[] =>
   [
-    { name: 'Moving', value: s.moving, key: 'moving', color: '#008b78' },
-    { name: 'Local', value: s.local, key: 'local', color: '#527eca' },
-    { name: 'Missing endpoint', value: s.unknown, key: 'unknown', color: '#9eacba' },
-    { name: 'GPS flags', value: s.suspect, key: 'suspect', color: '#d67034' },
+    { name: 'Moving', value: s.moving, key: 'moving', color: teal },
+    { name: 'Local', value: s.local, key: 'local', color: blue },
+    {
+      name: 'Missing endpoint',
+      value: s.unknown,
+      key: 'unknown',
+      color: 'var(--chart-slate, #9eacba)',
+    },
+    { name: 'GPS flags', value: s.suspect, key: 'suspect', color: 'var(--chart-orange, #d67034)' },
   ].filter((x) => x.value > 0)
 const share = (value: number, total: number) => (total ? pct(value / total) : '—')
 export function Ring({
@@ -40,7 +51,14 @@ export function Ring({
   let offset = 0
   return (
     <svg className="ring" viewBox="0 0 100 100" aria-hidden="true" onMouseLeave={() => hover?.('')}>
-      <circle cx={50} cy={50} r={39} stroke="#e7eeef" strokeWidth={14} fill="none" />
+      <circle
+        cx={50}
+        cy={50}
+        r={39}
+        stroke="var(--chart-track, #e7eeef)"
+        strokeWidth={14}
+        fill="none"
+      />
       {sum > 0 &&
         parts.map(({ key, color, value }) => {
           const size = (100 * value) / sum,
@@ -77,7 +95,7 @@ export function Ring({
 
 export function Spark({
   data,
-  colour = '#008b78',
+  colour = teal,
   forecast = false,
 }: {
   data: (number | null)[]
@@ -132,8 +150,8 @@ function mapping(s: Stat, byTime = false) {
   const total = byTime ? s.seconds : s.n
   const missing = byTime ? s.unmappedSeconds : s.unmapped
   return [
-    { key: 'located', name: 'Mapped', value: total - missing, color: '#008b78' },
-    { key: 'missing', name: 'Unlocated', value: missing, color: '#e2e9ed' },
+    { key: 'located', name: 'Mapped', value: total - missing, color: teal },
+    { key: 'missing', name: 'Unlocated', value: missing, color: track },
   ]
 }
 function Mix({ s, filter }: { s: Stat; filter: (k: string) => void }) {
@@ -187,6 +205,59 @@ function Mix({ s, filter }: { s: Stat; filter: (k: string) => void }) {
   )
 }
 
+type CellContext = { coverage: ComparisonCoverage; baseline?: Stat }
+
+function CellDays({ stat, cell }: { stat: Stat; cell: CellContext }) {
+  const { coverage: c, baseline } = cell
+  return (
+    <>
+      <h2>How often did drops start here?</h2>
+      <p>
+        The first number counts dates with at least one drop start. The second counts all calendar
+        dates in the window, including partial days.
+      </p>
+      <table className="startDays">
+        <thead>
+          <tr>
+            <th scope="col">Days with starts</th>
+            <th scope="col">{c.totalB ? 'Period A' : 'Window'}</th>
+            {!!c.totalB && <th scope="col">Period B</th>}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">This cell</th>
+            <td>
+              {stat.activeDays}/{c.totalA}
+            </td>
+            {!!c.totalB && <td>{baseline ? baseline.activeDays + '/' + c.totalB : '—'}</td>}
+          </tr>
+          <tr>
+            <th scope="row">Whole fleet</th>
+            <td>
+              {c.a}/{c.totalA}
+            </td>
+            {!!c.totalB && (
+              <td>
+                {c.b}/{c.totalB}
+              </td>
+            )}
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        <b>This cell</b> uses only drops that match your filters and began here during the selected
+        hours. Earlier drops can still add event hours. <b>Whole fleet</b> includes starts anywhere
+        on those dates, across all hours, before filters.
+      </p>
+      <p>
+        A day without starts could mean good signal, no visits or missing logs. Only drops with a
+        known start position can enter a cell. Clear the zone to check missing positions.
+      </p>
+    </>
+  )
+}
+
 function Coverage({ s }: { s: Stat }) {
   return (
     <>
@@ -209,20 +280,23 @@ function Coverage({ s }: { s: Stat }) {
                 </div>
               </div>
               <h3>{time ? 'Event hours' : 'Events'}</h3>
-              <small>
-                {time
-                  ? (missing / HOUR).toLocaleString('en-US', { maximumFractionDigits: 1 })
-                  : fmt(missing)}{' '}
-                unlocated
-              </small>
+              <small>{time ? totalDuration(missing) : fmt(missing)} unlocated</small>
             </div>
           )
         })}
       </div>
-      <p>
-        A cell selection already requires a known start. Clear the zone to see the missing share
-        across the fleet.
-      </p>
+      {s.unmappedSeconds > 0 ? (
+        <p className="warn">
+          {share(s.unmappedSeconds, s.seconds)} of event time has no start position. Check GPS
+          reporting before choosing sites from the map alone.
+        </p>
+      ) : (
+        <p>
+          {s.n
+            ? 'Every event in this selection has a start position.'
+            : 'No matching events in this selection.'}
+        </p>
+      )}
     </>
   )
 }
@@ -231,7 +305,7 @@ export function MiniBars({
   rows,
   display,
   choose,
-  colour = '#079681',
+  colour = 'var(--chart-teal, #079681)',
 }: {
   rows: { name: string; n: number }[]
   display: (n: number) => string
@@ -311,6 +385,7 @@ function ForecastDetail({ model, index }: { model: Outlook; index: number }) {
 
 type Props = {
   stat?: Stat
+  cell?: CellContext
   compare: boolean
   forecast: boolean
   model?: Outlook
@@ -321,6 +396,7 @@ type Props = {
 }
 export default function Summary({
   stat: s,
+  cell,
   compare,
   forecast,
   model,
@@ -369,7 +445,7 @@ export default function Summary({
           'Mean absolute error',
           v?.mae.toFixed(2),
           'Starts per zone per week',
-          <Spark data={v?.byWeek.map((r) => r.mae) ?? []} colour="#527eca" forecast />,
+          <Spark data={v?.byWeek.map((r) => r.mae) ?? []} colour={blue} forecast />,
         ],
         [
           'Band coverage',
@@ -387,22 +463,32 @@ export default function Summary({
         ],
         [
           'Event hours',
-          s && (s.seconds < HOUR ? (s.seconds / HOUR).toFixed(2) : compact(s.seconds / HOUR)),
-          s && fmt(s.seconds / HOUR) + ' h · Profile by hour of day',
+          s &&
+            (s.seconds > 0 && s.seconds < HOUR
+              ? totalDuration(s.seconds)
+              : compact(s.seconds / HOUR)),
+          s && totalDuration(s.seconds) + ' · Profile by weekday',
           <Spark data={hours} />,
         ],
         [
           'Mean duration',
           s?.n ? duration(s.seconds / s.n) : '—',
           'Mean time per ' + bucket + ' · Open the longest averages',
-          <Spark data={reduceSpark(avg)} colour="#527eca" />,
+          <Spark data={reduceSpark(avg)} colour={blue} />,
         ],
-        [
-          'Mapped',
-          s?.n ? share(s.n - s.unmapped, s.n) : '—',
-          s && fmt(s.unmapped) + ' missing starts · See what is missing',
-          <Ring parts={s ? mapping(s) : []} />,
-        ],
+        cell
+          ? ([
+              'Cell start days',
+              s && s.activeDays + '/' + cell.coverage.totalA,
+              'Days with a matching start in this cell · Compare with the whole fleet',
+              <Ring parts={s ? fraction(s.activeDays / cell.coverage.totalA) : []} />,
+            ] as const)
+          : ([
+              'Mapped',
+              s?.n ? share(s.n - s.unmapped, s.n) : '—',
+              s && fmt(s.unmapped) + ' missing starts · See what is missing',
+              <Ring parts={s ? mapping(s) : []} />,
+            ] as const),
       ] as const)
   const close = () => dialog.current?.close()
   return (
@@ -435,7 +521,7 @@ export default function Summary({
       <dialog className="summaryModal" ref={dialog} aria-label={cards[selected][0]}>
         <div className="row">
           <span className="summaryTag">
-            {compare ? 'Period A · ' : ''}
+            {compare && !(cell && selected === 3) ? 'Period A · ' : ''}
             {cards[selected][0]}
           </span>
           <button className="close" title="Close summary" onClick={close}>
@@ -454,7 +540,11 @@ export default function Summary({
                 }}
               />
             ) : selected === 3 ? (
-              <Coverage s={s} />
+              cell ? (
+                <CellDays stat={s} cell={cell} />
+              ) : (
+                <Coverage s={s} />
+              )
             ) : !s.n ? (
               <p>No matching intervals in this window.</p>
             ) : selected === 1 ? (
@@ -466,7 +556,7 @@ export default function Summary({
                 </p>
                 <MiniBars
                   rows={days.map((n, d) => ({ name: weekdays[d], n: n / HOUR }))}
-                  display={(n) => n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' h'}
+                  display={(n) => totalDuration(n * HOUR)}
                 />
                 <p>
                   Totals depend on how many of each weekday were recorded and how often the fleet
@@ -490,7 +580,7 @@ export default function Summary({
                     n: d / n,
                   }))}
                   display={duration}
-                  colour="#527eca"
+                  colour={blue}
                   choose={(i) => {
                     close()
                     const t = peaks[i][0]
@@ -506,8 +596,8 @@ export default function Summary({
 
 function fraction(n = 0) {
   return [
-    { name: 'Share', value: n, color: '#008b78', key: 'filled' },
-    { name: 'Rest', value: 1 - n, color: '#e2e9ed', key: 'rest' },
+    { name: 'Share', value: n, color: teal, key: 'filled' },
+    { name: 'Rest', value: 1 - n, color: track, key: 'rest' },
   ]
 }
 // Keep gaps as gaps, even in a thumbnail that only has room for 42 samples.

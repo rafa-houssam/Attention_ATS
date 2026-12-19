@@ -62,10 +62,14 @@ window.HTMLCanvasElement.prototype.getContext = function () {
 }
 const { cleanup, render, fireEvent, waitFor } = await import('@testing-library/react')
 const { App } = await import('../src/main.tsx')
+const { default: Summary } = await import('../src/Summary.tsx')
 const { trendValues } = await import('../src/Charts.tsx')
 const { scatterLayout } = await import('../src/Zones.tsx')
 const { positionCard, firstVisit } = await import('../src/Tour.tsx')
-const { DAY, HOUR } = await import('../src/model.ts')
+const { DAY, HOUR, compareDelta, reportingWarning, sparse, totalDuration } =
+  await import('../src/model.ts')
+const { Comparison } = await import('../src/Insights.tsx')
+const { hexScale } = await import('../src/MapLegend.tsx')
 const live = process.env.ATLAS_LIVE === '1'
 const previews = live && process.env.ATLAS_PREVIEWS === '1'
 if (previews) mkdirSync('.scratch', { recursive: true })
@@ -81,7 +85,7 @@ const stats = {
   seconds: 24000,
   unmapped: 4,
   unmappedSeconds: 720,
-  activeDays: 50,
+  activeDays: 17,
   step: DAY,
   series: days.map(([t, n]) => [t, n, n * 200]),
   heat: Array.from({ length: 168 }, (_, i) => [Math.floor(i / 24), i % 24, i, i * 600]),
@@ -90,11 +94,24 @@ const cells = [
   [latLngToCell(36.75, 3.04, 5), 100, 23000, 10, 0],
   [latLngToCell(35.69, -0.64, 5), 4, 1900, 1, 0],
 ]
+const topSegment = {
+  id: 1,
+  ts: days[0][0],
+  te: days[0][0] + 450,
+  dur: 450,
+  selectedSeconds: 450,
+  lon: 3.04,
+  lat: 36.75,
+  elon: 3.04,
+  elat: 36.75,
+  kind: 'local',
+  meters: 0,
+}
 const mock = {
   '/api/meta': { days, start: days[0][0], end: days.at(-1)[0] + DAY, audit: {} },
   '/api/stats': stats,
-  '/api/map': { cells, truncated: false },
-  '/api/segments': { rows: [] },
+  '/api/map': { cells, resolution: 5, truncated: false },
+  '/api/segments': { rows: [topSegment] },
   '/api/profile': { median: 125, longest: 450, p90: 250, longCount: 0, longSeconds: 0 },
   '/api/rhythm': { series: [[days[0][0], 59, 600]] },
   '/api/forecast': {
@@ -129,6 +146,20 @@ globalThis.fetch = (url, opts) => {
   if (live) return realFetch(new URL(url, window.location.href), opts)
   const path = url.split('?')[0]
   assert.ok(mock[path], 'Unexpected ' + path)
+  if (path === '/api/map' && url.includes('startB=')) {
+    return Promise.resolve(Response.json({ ...mock[path], baseline: cells }))
+  }
+  if (path === '/api/segments' && url.includes('order=longest')) {
+    const clipped = {
+      ...topSegment,
+      id: 2,
+      ts: topSegment.ts - 600,
+      selectedSeconds: 14,
+      dur: 614,
+      te: topSegment.ts + 14,
+    }
+    return Promise.resolve(Response.json({ rows: [clipped] }))
+  }
   return Promise.resolve(Response.json(mock[path]))
 }
 const meta = await (await fetch('/api/meta')).json()
@@ -161,6 +192,7 @@ async function mount() {
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  delete document.documentElement.dataset.theme
   requests.length = 0
 })
 
@@ -172,6 +204,178 @@ test('Closed windows and trend gaps', () => {
   assert.equal(line[16], null)
   assert.equal(line[17], 1250)
   assert.equal(trendValues(r, 2, new Map(days), 1)[10], null)
+})
+
+test('Short totals, logarithmic symbols and two-period sparse evidence', () => {
+  assert.equal(totalDuration(45), '45s')
+  assert.equal(totalDuration(750), '12m 30s')
+  assert.equal(totalDuration(8100), '2h 15m')
+  assert.equal(totalDuration(1255 * HOUR), '1,255 h')
+  assert.ok(hexScale(1, 100) < hexScale(10, 100))
+  assert.ok(hexScale(10, 100) < hexScale(100, 100))
+  assert.ok(sparse(cells[0], 1))
+  assert.ok(sparse(cells[1], 100))
+  assert.equal(sparse(cells[0], 10), false)
+})
+
+test('Reporting gaps and zero matching events have distinct comparison states', () => {
+  const coverage = { a: 28, b: 28, totalA: 28, totalB: 28, unequal: false }
+  assert.equal(compareDelta(10, 5, coverage), '+100.0%')
+  assert.equal(compareDelta(10, 0, coverage), 'No B events')
+  assert.match(reportingWarning({ ...coverage, b: 19 }), /Partial reporting.*B 19\/28/)
+  assert.match(reportingWarning({ ...coverage, unequal: true }), /differ in length/)
+  for (const [a, b, label] of [
+    [0, 28, 'No reporting'],
+    [28, 0, 'No baseline'],
+  ]) {
+    render(createElement(Comparison, { a: stats, b: stats, coverage: { ...coverage, a, b } }))
+    assert.equal(get('.comparisonControls small').textContent, label)
+    assert.equal(get('.changes'), null)
+    assert.doesNotMatch(get('.diff').textContent, /New|%/)
+    cleanup()
+  }
+  render(createElement(Comparison, { a: stats, b: { ...stats, n: 1 }, coverage }))
+  assert.match(get('.warn').textContent, /B has 1 overlapping interval/)
+})
+
+test('Missing baseline suppresses map changes and uses a single paired grid', async () => {
+  const noFeb = {
+    ...meta,
+    days: meta.days.map(([t, n]) => [t, t >= 1706745600 && t < 1709164800 ? 0 : n]),
+  }
+  render(createElement(App, { meta: noFeb, geo }))
+  await ready('.skip')
+  click('.skip')
+  requests.length = 0
+  click('nav button:nth-child(2)')
+  await ready('.diff')
+  assert.match(get('.notice').textContent, /No baseline/)
+  assert.match(get('.noComparison').textContent, /No baseline/)
+  assert.equal(get('.legendBin'), null)
+  assert.ok(
+    requests.some(
+      (url) => url.startsWith('/api/map?') && url.includes('startB=1706745600&endB=1709164800'),
+    ),
+  )
+  click('[title="Swap periods"]')
+  await ready('.diff')
+  assert.match(get('.notice').textContent, /No reporting in A/)
+})
+
+test('An event carried into the window adds hours without a new start day', () => {
+  const t = days[0][0]
+  render(
+    createElement(Summary, {
+      meta,
+      span: [t, t + DAY],
+      compare: false,
+      forecast: false,
+      stat: {
+        ...stats,
+        n: 1,
+        moving: 1,
+        unknown: 0,
+        local: 0,
+        unmapped: 0,
+        unmappedSeconds: 0,
+        activeDays: 0,
+        seconds: 7200,
+        series: [[t, 1, 7200]],
+        heat: [
+          [3, 0, 1, 3600],
+          [3, 1, 1, 3600],
+        ],
+      },
+      cell: { coverage: { a: 1, totalA: 1, b: 0, totalB: 0, unequal: false } },
+    }),
+  )
+  assert.equal(get('.stat:nth-child(2) strong').textContent, '2')
+  assert.equal(get('.stat:last-child strong').textContent, '0/1')
+  click('.stat:last-child')
+  assert.match(get('.summaryModal[open]').textContent, /Earlier drops can still add event hours/)
+  assert.equal(get('.startDays tbody tr:last-child td').textContent, '1/1')
+})
+
+test('Presentation mode preserves the selection and cell days stay distinct from fleet reporting', async () => {
+  await mount()
+  click('.skip')
+  const toggle = '[aria-label="Presentation mode"]'
+  const card = '.stats .stat:last-child'
+  const daysTable = '.summaryModal[open] .startDays'
+  assert.equal(get(toggle).getAttribute('aria-pressed'), 'false')
+  assert.match(get(card).textContent, /Mapped/)
+  const fleet = get('.fleetDays').textContent
+  assert.match(fleet, /Fleet start days/)
+  click('.rank')
+  await ready('.detailHead .nextCheck[open]')
+  const title = get('.detailHead h2').textContent
+  assert.match(get(card).textContent, /Cell start days/)
+  assert.equal(get('.fleetDays').textContent, fleet)
+  click(toggle)
+  assert.ok(get('main.presenting'))
+  assert.equal(get(toggle).getAttribute('aria-pressed'), 'true')
+  assert.equal(get('.detailHead h2').textContent, title)
+  click(card)
+  assert.equal(get(daysTable + ' thead tr').children.length, 2)
+  assert.equal(get(daysTable + ' tbody td').textContent, get(card + ' strong').textContent)
+  assert.ok(fleet.includes(get(daysTable + ' tbody tr:last-child td').textContent))
+  if (!live) {
+    assert.equal(get(card + ' strong').textContent, '17/56')
+    assert.match(fleet, /55\/56/)
+  }
+  click('.summaryModal .close')
+  click('.nextCheck summary')
+  assert.equal(get('.nextCheck').open, false)
+  click('.nextCheck summary')
+  assert.equal(get('.nextCheck').open, true)
+  click('[aria-label="Close details"]')
+  await ready('.stats .stat:last-child:enabled')
+  assert.match(get(card).textContent, /Mapped/)
+  click('nav button:nth-child(2)')
+  click('.example')
+  await ready('.detailHead .nextCheck[open]')
+  assert.ok(get('.detailHead + .detailScroll .comparisonControls'))
+  click(card)
+  assert.equal(get(daysTable + ' thead tr').children.length, 3)
+  const [cellRow, fleetRow] = get(daysTable + ' tbody').rows
+  assert.equal(cellRow.cells[1].textContent, get(card + ' strong').textContent)
+  assert.equal(cellRow.cells[2].textContent, live ? '28/28' : '17/28')
+  assert.equal(fleetRow.cells[2].textContent, live ? '28/28' : '27/28')
+  click('.summaryModal .close')
+  assert.equal(get(toggle).getAttribute('aria-pressed'), 'true')
+  click(toggle)
+  assert.ok(!get('main.presenting'))
+  assert.ok(get('.detailHead .nextCheck[open]'))
+})
+
+test('The excluded event is reachable from bars and exact values after another sort', async () => {
+  await mount()
+  click('.skip')
+  assert.ok(get('.sizeLegend .countExample'))
+  click('nav button:nth-child(2)')
+  await ready('.example')
+  click('.example')
+  await ready('.changes .inspectTop')
+  assert.equal(get('[aria-label="Sort segments"]').value, 'contribution')
+  change('[aria-label="Sort segments"]', 'longest')
+  await ready('.segments button')
+  if (!live) {
+    assert.match(get('.segments button b').textContent, /14s.*10m 14s/)
+    click('.segments button')
+    assert.match(get('.segCard').textContent, /14s in selection.*Full interval/)
+  }
+  click('.inspectTop')
+  await ready('.segCard:focus')
+  assert.equal(get('[aria-label="Sort segments"]').value, 'contribution')
+  assert.ok(get('.segments button:first-child.chosen'))
+  assert.match(get('.segCard').textContent, /Removed from A/)
+  click('.comparisonControls button')
+  change('[aria-label="Sort segments"]', 'recent')
+  click('.diff .inspectTop')
+  await ready('.segCard:focus')
+  assert.ok(get('.segments button:first-child.chosen'))
+  assert.ok(get('.detailHead .nextCheck[open]'))
+  if (live) assert.match(get('.nextCheck.warn').textContent, /43\.4%.*reverses.*\+47\.5%.*−16\.2%/)
 })
 
 test('Spotlight positions stay on screen and preserve side space', () => {
@@ -231,6 +435,36 @@ test('Minimum count, reset and keyboard navigation of weekly activity', async ()
   assert.equal(document.activeElement, document.querySelectorAll('.heat button')[24])
   fireEvent.keyDown(document.activeElement, { key: 'ArrowRight' })
   assert.equal(document.activeElement, document.querySelectorAll('.heat button')[25])
+})
+test('Dashboard theme follows the saved choice and supports a separate map background', async () => {
+  document.documentElement.dataset.theme = 'dark'
+  await mount()
+  click('.skip')
+  const toggle = '[aria-label="Dark theme"]'
+  assert.equal(get(toggle).getAttribute('aria-pressed'), 'true')
+  assert.ok(!get('.map.daylight'))
+  click('[aria-label="Light map"]')
+  assert.ok(get('.map.daylight'))
+  assert.equal(document.documentElement.dataset.theme, 'dark')
+  click('.reset')
+  assert.ok(!get('.map.daylight'))
+  await ready('.rank')
+  click('.rank')
+  await ready('.nextCheck')
+  const heading = get('.detailHead h2')
+  click('.presentBtn')
+  click(toggle)
+  assert.ok(get('main.presenting .map.daylight'))
+  assert.equal(localStorage.getItem('signal-atlas.theme'), 'light')
+  assert.equal(document.documentElement.dataset.theme, 'light')
+  assert.equal(get(toggle).getAttribute('aria-pressed'), 'false')
+  click(toggle)
+  assert.ok(!get('.map.daylight'))
+  assert.equal(localStorage.getItem('signal-atlas.theme'), 'dark')
+  assert.equal(get('.detailHead h2'), heading)
+  click('nav button:nth-child(2)')
+  assert.equal(get(toggle).getAttribute('aria-pressed'), 'true')
+  assert.ok(!get('.map.daylight'))
 })
 test('Map controls, scatter selection, timeline and undo', async () => {
   await mount()
